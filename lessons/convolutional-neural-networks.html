@@ -1,0 +1,182 @@
+<style>
+.cnn-wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin: 10px 0; }
+.cnn-panel { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--paper); }
+.cnn-panel__t { font-size: .82rem; font-weight: 700; color: var(--fg-subtle); margin-bottom: 6px; }
+.cnn-mat { display: grid; gap: 4px; }
+.cnn-c { width: 38px; height: 34px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--stone-300); background: var(--stone-050); font-family: "JetBrains Mono", monospace; font-size: .88rem; font-weight: 600; color: var(--fg-brand); }
+.cnn-c.is-win { border-color: var(--orange-600); background: var(--orange-100); color: var(--orange-700); }
+.cnn-c.is-out { border-color: var(--blue-600); background: var(--blue-100); color: var(--blue-800); }
+.cnn-c.is-done { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+</style>
+
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--final">Final</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Goodfellow et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Evrişimli Sinir Ağları (CNN)</h1>
+  <p class="lead">2B evrişim çekirdeğini piksel ızgarası üstünde kaydır, çıkış boyutu ve parametre sayısını hesapla, ResNet’in neden derinleşebildiğini gör.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="evrisim-islemi" data-min="5">
+<h2>Evrişim (Convolution), Stride ve Padding</h2>
+<p>$224 \times 224 \times 3$ boyutlu bir görüntüyü düzleştirip tam bağlı (MLP) bir katmana verirsek yalnızca ilk 1000 nöron için $150$ milyon parametre gerekir ve komşuluk ilişkisi kaybolur. <strong>Evrişimli Sinir Ağları (CNN)</strong> iki temel tümevarımsal önyargıyla (inductive bias) bunu çözer:</p>
+<ul>
+  <li><strong>Yerel bağlantı (Local connectivity):</strong> Her nöron yalnızca $K \times K$ boyutlu yerel bir alıcı alana (receptive field) bakar.</li>
+  <li><strong>Parametre paylaşımı (Parameter sharing):</strong> Aynı çekirdek (kernel/filter) görüntünün her konumunda kaydırılır; böylece <em>öteleme eşdeğişirliği (translation equivariance)</em> sağlanır.</li>
+</ul>
+<div class="box box--rule">
+  <span class="box__label">Kural · çıkış boyutu formülü</span>
+  <p>Girdi yüksekliği $H$, çekirdek boyutu $K$, kenar dolgusu (padding) $P$ ve kaydırma adımı (stride) $S$ için çıkış yüksekliği (genişlik için de aynı):</p>
+  $$H_{\text{out}} = \left\lfloor \frac{H + 2P - K}{S} \right\rfloor + 1$$
+  <p>Özellikle $S = 1$ ve tek sayılı $K$ için $P = (K-1)/2$ seçilirse boyut korunur (<em>same padding</em>).</p>
+</div>
+<div class="quiz" id="cnn-q1">
+  <p class="quiz__q">Girdi boyutu $28 \times 28$, çekirdek $K = 3$, padding $P = 0$ ve stride $S = 2$ ise çıkış özellik haritasının (feature map) boyutu kaçtır?</p>
+  <button class="quiz__opt" data-correct>$13 \times 13$<span class="why">$\lfloor (28 + 0 - 3)/2 \rfloor + 1 = \lfloor 25/2 \rfloor + 1 = 12 + 1 = 13$.</span></button>
+  <button class="quiz__opt">$14 \times 14$<span class="why">$P = 1$ olsaydı $\lfloor 27/2 \rfloor + 1 = 14$ olurdu; $P = 0$ iken $13$’tür.</span></button>
+  <button class="quiz__opt">$26 \times 26$<span class="why">Bu değer $S = 1$ için geçerlidir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="evrisim-adim-adim" data-min="6">
+<h2>2B Evrişimi Adım Adım İzle</h2>
+<p>Aşağıdaki $4 \times 4$ girdi matrisi üzerinde $2 \times 2$ dikey kenar filtresi $W = \begin{bmatrix} 1 &amp; -1 \\ 1 &amp; -1 \end{bmatrix}$ ($P = 0$) kaydırılıyor. Her pozisyonda eleman bazlı çarpım ve toplam (cross-correlation) hesaplanarak çıkış haritası doldurulur. <strong>Stride = 1</strong> ile <strong>Stride = 2</strong> farkını dene:</p>
+<div id="cnn-lab"></div>
+</section>
+
+<section class="lsec" id="pooling-ve-parametre-sayisi" data-min="4">
+<h2>Pooling, $1 \times 1$ Evrişim ve Parametre Sayısı</h2>
+<p><strong>Max Pooling</strong> (ör. $2 \times 2,\ S = 2$) uzamsal boyutu yarıya indirir, küçük kaymalara karşı kısmi değişmezlik sağlar ve <strong>hiç eğitilebilir parametre eklemez</strong>. <strong>$1 \times 1$ Evrişim (Pointwise Convolution)</strong> ise uzamsal boyutu değiştirmeden kanallar arasında doğrusal birleşim kurar; ResNet ve Inception’da darboğaz (bottleneck) oluşturup hesaplama maliyetini dramatik biçimde düşürür.</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · Conv2d parametre sayısı (girdi $H, W$’den bağımsız!)</span>
+  <p>Girdi kanalı $C_{\text{in}}$, çıkış kanalı (filtre sayısı) $C_{\text{out}}$ ve çekirdek $K_h \times K_w$ için (bias dâhil):</p>
+  $$\text{Parametre} = \left(K_h \cdot K_w \cdot C_{\text{in}} + 1\right) \cdot C_{\text{out}}$$
+</div>
+<div class="box box--trap">
+  <span class="box__label">Tuzak · filtre tüm giriş kanallarına uzanır</span>
+  <p>Giriş RGB ($C_{\text{in}} = 3$) ise tek bir $3 \times 3$ filtre aslında $3 \times 3 \times 3 = 27$ ağırlık + 1 bias = 28 parametre taşır; her kanal için ayrı tek bir 2B harita değil, kanallar boyunca toplam tek bir çıktı kanalı üretir.</p>
+</div>
+<div class="quiz" id="cnn-q2">
+  <p class="quiz__q">64 kanallı bir özellik haritasına 128 adet $3 \times 3$ filtre (bias’lı) uygulayan bir Conv2d katmanında kaç eğitilebilir parametre vardır?</p>
+  <button class="quiz__opt" data-correct>$73{,}856$<span class="why">$(3 \times 3 \times 64 + 1) \times 128 = 577 \times 128 = 73{,}856$.</span></button>
+  <button class="quiz__opt">$1{,}280$<span class="why">$C_{\text{in}} = 64$ çarpanı unutulursa $(9 + 1) \times 128 = 1280$ gibi yanlış küçük bir sayı bulunur.</span></button>
+  <button class="quiz__opt">$73{,}728$<span class="why">Bu sadece ağırlıkları ($576 \times 128$) sayar; 128 bias eksiktir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="klasik-ve-modern-mimariler" data-min="5">
+<h2>Klasik ve Modern CNN Mimarileri: VGG’den ResNet’e</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Mimari</th><th>Temel Yenilik</th><th>Neden Önemli?</th></tr></thead>
+  <tbody>
+    <tr><td><strong>LeNet-5 (1998)</strong></td><td>Conv → Pool → FC şablonu</td><td>El yazısı rakam (MNIST) tanımada ilk başarılı CNN</td></tr>
+    <tr><td><strong>AlexNet (2012)</strong></td><td>ReLU, Dropout, GPU eğitimi</td><td>ImageNet’te derin öğrenme kırılma noktası</td></tr>
+    <tr><td><strong>VGG (2014)</strong></td><td>Yalnızca yığılmış $3 \times 3$ filtreler</td><td>İki $3\times 3$ katman, bir $5\times 5$ alıcı alana sahip ama daha az parametre ($18C^2$ vs $25C^2$) ve 2 ReLU içerir</td></tr>
+    <tr><td><strong>ResNet (2015)</strong></td><td>Artık bağlantı: $y = F(x) + x$</td><td>50–152+ katmanda degradation sorununu aşar; gradyan doğrudan otoyoldan akar</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · ResNet neden 100 katmanda bozulmaz?</span>
+  <p>Düz bir ağa katman eklendikçe eğitim hatası bile artabilir (<em>degradation problem</em>), çünkü doğrusal olmayan katmanlarla tam özdeşlik ($H(x) = x$) öğrenmek zordur. ResNet’te $H(x) = F(x) + x$ yazıldığında ekstra katman gereksizse ağırlıkları $0$’a itip $F(x) \approx 0$ yapmak çok kolaydır; üstelik geri yayılımda $\frac{\partial y}{\partial x} = \frac{\partial F}{\partial x} + I$ gradyanın kaybolmadan akmasını garantiler.</p>
+</div>
+<div class="quiz" id="cnn-q3">
+  <p class="quiz__q">VGG tasarımında tek bir $5 \times 5$ evrişim yerine art arda iki adet $3 \times 3$ evrişim kullanılmasının iki temel avantajı nedir?</p>
+  <button class="quiz__opt" data-correct>Aynı $5 \times 5$ efektif alıcı alanı daha az parametreyle elde etmek ve araya ek bir doğrusal olmayan aktivasyon (ReLU) koymak<span class="why">Tek $5\times 5$ katman $25 C^2$ ağırlık ve 1 aktivasyon; iki $3\times 3$ katman $18 C^2$ ağırlık ve 2 aktivasyon sunar.</span></button>
+  <button class="quiz__opt">Çıkış haritasının kanal sayısını otomatik iki katına çıkarmak<span class="why">Kanal sayısı filtre adedine bağlıdır, çekirdek boyutuna değil.</span></button>
+  <button class="quiz__opt">Pooling katmanını tamamen gereksiz kılmak<span class="why">VGG yine uzamsal küçültme için $2\times 2$ Max Pooling kullanır.</span></button>
+</div>
+</section>
+
+</article>
+
+<script>
+(function () {
+  if (!window.Lab) return;
+  const host = document.getElementById("cnn-lab");
+  if (!host) return;
+  const img = [
+    [1, 1, 0, 0],
+    [2, 2, 0, 0],
+    [1, 3, 1, 0],
+    [0, 2, 2, 1]
+  ];
+  const ker = [
+    [1, -1],
+    [1, -1]
+  ];
+
+  function buildFrames(S) {
+    const outN = Math.floor((4 - 2) / S) + 1;
+    const out = Array.from({ length: outN }, () => Array(outN).fill(null));
+    const frames = [];
+    for (let r = 0; r < outN; r++) {
+      for (let c = 0; c < outN; c++) {
+        const sr = r * S, sc = c * S;
+        const terms = [];
+        let sum = 0;
+        for (let kr = 0; kr < 2; kr++) {
+          for (let kc = 0; kc < 2; kc++) {
+            const v = img[sr + kr][sc + kc], w = ker[kr][kc];
+            sum += v * w;
+            terms.push(`(${v})(${w})`);
+          }
+        }
+        out[r][c] = sum;
+        frames.push({
+          sr, sc, r, c, outN,
+          grid: out.map((row) => row.slice()),
+          caption: `<strong>Çıkış (${r},${c}) · Pencere [${sr}..${sr + 1}, ${sc}..${sc + 1}]:</strong> $${terms.join(" + ")} = ${sum}$.`
+        });
+      }
+    }
+    return frames;
+  }
+
+  const bar = document.createElement("div");
+  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:10px 0";
+  let box = document.createElement("div");
+  host.append(bar, box);
+
+  [1, 2].forEach((S) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn--sm";
+    btn.textContent = "Stride S = " + S + (S === 1 ? " (3×3 çıkış)" : " (2×2 çıkış)");
+    btn.addEventListener("click", () => {
+      Array.from(bar.children).forEach((b) => b.classList.toggle("btn--accent", b === btn));
+      const fresh = document.createElement("div");
+      box.replaceWith(fresh);
+      box = fresh;
+      Lab.stepper(fresh, {
+        title: `2B Evrişim · 4×4 Girdi, 2×2 Çekirdek, S = ${S}, P = 0`,
+        frames: buildFrames(S),
+        interval: 1200,
+        render(fr, idx, stage) {
+          const inCells = img.flatMap((row, r) => row.map((v, c) => {
+            const win = r >= fr.sr && r < fr.sr + 2 && c >= fr.sc && c < fr.sc + 2;
+            return `<div class="cnn-c${win ? " is-win" : ""}">${v}</div>`;
+          })).join("");
+          const kCells = ker.flat().map((v) => `<div class="cnn-c">${v}</div>`).join("");
+          const oCells = fr.grid.flatMap((row, r) => row.map((v, c) => {
+            const cur = r === fr.r && c === fr.c;
+            const cls = cur ? " is-out" : (v !== null ? " is-done" : "");
+            return `<div class="cnn-c${cls}">${v === null ? "·" : v}</div>`;
+          })).join("");
+          stage.innerHTML = `<div class="cnn-wrap">
+            <div class="cnn-panel"><div class="cnn-panel__t">Girdi (4×4)</div><div class="cnn-mat" style="grid-template-columns:repeat(4,38px)">${inCells}</div></div>
+            <div class="cnn-panel"><div class="cnn-panel__t">Çekirdek (2×2)</div><div class="cnn-mat" style="grid-template-columns:repeat(2,38px)">${kCells}</div></div>
+            <div class="cnn-panel"><div class="cnn-panel__t">Çıkış (${fr.outN}×${fr.outN})</div><div class="cnn-mat" style="grid-template-columns:repeat(${fr.outN},38px)">${oCells}</div></div>
+          </div>`;
+        }
+      });
+    });
+    bar.append(btn);
+  });
+  bar.firstChild.click();
+})();
+</script>

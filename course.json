@@ -1,0 +1,136 @@
+{
+ "$schema": "https://raw.githubusercontent.com/AkdenizOS/.github/main/schemas/course.schema.json",
+ "version": 2,
+ "code": "CSE 445",
+ "slug": "cse-445-dl",
+ "repo": "CSE-445-Deep-Learning",
+ "title": "Deep Learning",
+ "program": "cse",
+ "year": 4,
+ "lead": "MLP ileri yayılımı, hesaplama grafiğiyle geri yayılım, SGD/Momentum/Adam, BatchNorm, CNN evrişimi, LSTM kapıları, Self-Attention/Transformer ve üretici modeller.",
+ "start": {
+  "title": "İlk dersten başla",
+  "page": "?konu=neural-networks-and-activations"
+ },
+ "questions": "exams/questions.json",
+ "parts": [
+  {
+   "id": "vize",
+   "title": "Vize konuları",
+   "note": "MLP, aktivasyonlar, geri yayılım, optimizasyon, düzenlileştirme ve normalizasyon",
+   "exam": "vize",
+   "items": [
+    {
+     "kind": "lesson",
+     "slug": "neural-networks-and-activations",
+     "file": "lessons/neural-networks-and-activations.html",
+     "title": "Yapay Sinir Ağları ve Aktivasyon Fonksiyonları",
+     "lecture": "Hafta 1–2",
+     "min": 18,
+     "desc": "Perceptron, XOR sınırı, çok katmanlı algılayıcı (MLP), ReLU/Sigmoid/GELU/Softmax ve MSE vs. Cross-Entropy kayıpları."
+    },
+    {
+     "kind": "lesson",
+     "slug": "backpropagation-and-computational-graphs",
+     "file": "lessons/backpropagation-and-computational-graphs.html",
+     "title": "Hesaplama Grafikleri ve Geri Yayılım",
+     "lecture": "Hafta 3–4",
+     "min": 20,
+     "desc": "Zincir kuralı, hesaplama grafiği üzerinde adım adım ileri/geri geçiş, kaybolan/patlayan gradyan ve Xavier vs. He başlatma."
+    },
+    {
+     "kind": "lesson",
+     "slug": "optimization-and-gradient-descent",
+     "file": "lessons/optimization-and-gradient-descent.html",
+     "title": "Optimizasyon: SGD, Momentum ve Adam",
+     "lecture": "Hafta 5–6",
+     "min": 18,
+     "desc": "Mini-batch SGD, Momentum ve Nesterov ivmesi, RMSProp, Adam bias düzeltmesi, AdamW ve öğrenme oranı planlama."
+    },
+    {
+     "kind": "lesson",
+     "slug": "regularization-and-normalization",
+     "file": "lessons/regularization-and-normalization.html",
+     "title": "Düzenlileştirme ve Normalizasyon Teknikleri",
+     "lecture": "Hafta 7",
+     "min": 18,
+     "desc": "Overfitting teşhisi, L1/L2 weight decay, Inverted Dropout, Batch Normalization vs. Layer Normalization ve veri artırma."
+    }
+   ]
+  },
+  {
+   "id": "final",
+   "title": "Final konuları",
+   "note": "CNN, RNN/LSTM/GRU, Self-Attention/Transformer, üretici modeller ve transfer öğrenmesi",
+   "exam": "final",
+   "items": [
+    {
+     "kind": "lesson",
+     "slug": "convolutional-neural-networks",
+     "file": "lessons/convolutional-neural-networks.html",
+     "title": "Evrişimli Sinir Ağları (CNN)",
+     "lecture": "Hafta 8–9",
+     "min": 20,
+     "desc": "2B evrişim, stride/padding çıktı boyutu formülü, parametre sayısı hesabı, pooling ve VGG/ResNet artık bağlantıları."
+    },
+    {
+     "kind": "lesson",
+     "slug": "recurrent-networks-and-lstm",
+     "file": "lessons/recurrent-networks-and-lstm.html",
+     "title": "Yinelemeli Sinir Ağları: RNN, LSTM ve GRU",
+     "lecture": "Hafta 10–11",
+     "min": 18,
+     "desc": "Dizi modelleme, BPTT ve uzun bağımlılık sorunu, LSTM unutma/giriş/çıkış kapıları, GRU sadeleştirmesi ve Seq2Seq darboğazı."
+    },
+    {
+     "kind": "lesson",
+     "slug": "attention-and-transformers",
+     "file": "lessons/attention-and-transformers.html",
+     "title": "Dikkat Mekanizması ve Transformer Mimarisi",
+     "lecture": "Hafta 12–13",
+     "min": 20,
+     "desc": "Scaled Dot-Product Self-Attention, Q/K/V matrisleri, Multi-Head Attention, Positional Encoding, BERT vs. GPT ve nedensel maskeleme."
+    },
+    {
+     "kind": "lesson",
+     "slug": "generative-models-and-transfer-learning",
+     "file": "lessons/generative-models-and-transfer-learning.html",
+     "title": "Üretici Modeller ve Transfer Öğrenmesi",
+     "lecture": "Hafta 14",
+     "min": 18,
+     "desc": "Autoencoder, VAE (ELBO & reparameterization), GAN, Diffusion, ön-eğitimli modellerde Fine-Tuning ve LoRA."
+    }
+   ]
+  },
+  {
+   "id": "soru-bankasi",
+   "title": "Alıştırma soruları",
+   "note": "Temel Derin Öğrenme çekirdek müfredatı kavram kontrol soruları (resmi çıkmış sınavlar eklendikçe genişleyecek)",
+   "items": [
+    {
+     "kind": "questions",
+     "title": "Tüm alıştırma soruları",
+     "hash": "alistirma",
+     "count": 16
+    }
+   ]
+  }
+ ],
+ "resources": [
+  {
+   "group": "Not Şablonları (Korunan Repo Dosyaları)",
+   "title": "Dönem klasörü rehberi (terms README)",
+   "file": "resources/notes/terms-template/terms-readme.md"
+  },
+  {
+   "group": "Not Şablonları (Korunan Repo Dosyaları)",
+   "title": "Haftalık not şablonu açıklaması",
+   "file": "resources/notes/terms-template/notes-template-readme.md"
+  },
+  {
+   "group": "Not Şablonları (Korunan Repo Dosyaları)",
+   "title": "Haftalık ders notu şablonu (_template.md)",
+   "file": "resources/notes/terms-template/week-note-template.md"
+  }
+ ]
+}

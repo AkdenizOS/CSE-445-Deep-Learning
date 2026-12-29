@@ -1,0 +1,168 @@
+<style>
+.dl-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin: 10px 0; }
+.dl-card { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--paper); }
+.dl-card.is-on { border-color: var(--blue-600); background: var(--blue-050); }
+.dl-card__k { font-size: .82rem; color: var(--fg-subtle); font-weight: 600; }
+.dl-card__v { font-family: "JetBrains Mono", monospace; font-size: 1.05rem; font-weight: 700; color: var(--fg-brand); margin-top: 2px; }
+</style>
+
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--vize">Vize</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Goodfellow et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Yapay Sinir Ağları ve Aktivasyon Fonksiyonları</h1>
+  <p class="lead">Tek nörondan çok katmanlı algılayıcıya (MLP) geç, doğrusal olmama (non-linearity) şartını gör ve ileri yayılımı adım adım izle.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="perceptron-ve-mlp" data-min="4">
+<h2>Perceptron’dan Çok Katmanlı Algılayıcıya (MLP)</h2>
+<p>Bir yapay nöron (artificial neuron), girdi vektörü $x \in \mathbb{R}^d$ için önce doğrusal bir bileşim hesaplar, ardından doğrusal olmayan bir <strong>aktivasyon fonksiyonu</strong> $\phi$ uygular:</p>
+$$z = w^\top x + b, \qquad a = \phi(z)$$
+<p>Tek bir nöron uzayı yalnızca tek bir hiperdüzlemle (hyperplane) ikiye bölebilir. Bu yüzden <strong>AND</strong> ve <strong>OR</strong> kapılarını çözer ama <strong>XOR</strong> problemini çözemez: $(0,1)$ ve $(1,0)$ noktalarını $(0,0)$ ve $(1,1)$ noktalarından ayıran tek bir doğru yoktur.</p>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · gizli katman uzayı büker</span>
+  <p>Bir <strong>Multi-Layer Perceptron (MLP / Feedforward Neural Network)</strong>, gizli katmanlar (hidden layers) sayesinde girdiyi doğrusal olarak ayrılabilir yeni bir özellik uzayına (feature space) taşır. Çıkış katmanı artık bu yeni uzayda basit bir doğrusal ayrım yapabilir.</p>
+</div>
+<div class="box box--rule">
+  <span class="box__label">Kural · matris biçiminde ileri yayılım</span>
+  <p>$l$. katmanda ağırlık matrisi $W^{(l)} \in \mathbb{R}^{n_l \times n_{l-1}}$ ve yanlılık (bias) vektörü $b^{(l)} \in \mathbb{R}^{n_l}$ olmak üzere:</p>
+  $$z^{(l)} = W^{(l)} a^{(l-1)} + b^{(l)}, \qquad a^{(l)} = \phi^{(l)}\!\left(z^{(l)}\right), \qquad a^{(0)} = x$$
+</div>
+<div class="box box--trap">
+  <span class="box__label">Tuzak · aktivasyonsuz derinlik bir işe yaramaz</span>
+  <p>Tüm katmanlarda $\phi(z) = z$ alınırsa $W^{(L)} \cdots W^{(2)} W^{(1)} x = W_{\text{eff}} x$ olur. Kaç katman eklersen ekle model hâlâ tek bir doğrusal dönüşümden ibarettir.</p>
+</div>
+<div class="quiz" id="nn-q1">
+  <p class="quiz__q">Girdi boyutu $d = 4$, ilk gizli katmanı $n_1 = 6$ nöron ve çıkış katmanı $n_2 = 2$ nöron olan tam bağlı (fully connected) bir MLP’nin bias’lar dâhil toplam parametre sayısı kaçtır?</p>
+  <button class="quiz__opt" data-correct>44<span class="why">İlk katman: $6 \times 4 + 6 = 30$. İkinci katman: $2 \times 6 + 2 = 14$. Toplam $30 + 14 = 44$.</span></button>
+  <button class="quiz__opt">36<span class="why">Bu sadece ağırlıkları ($24 + 12 = 36$) sayar; $6 + 2 = 8$ bias unutulmuştur.</span></button>
+  <button class="quiz__opt">48<span class="why">Matris çarpımında $W^{(1)}$ boyutu $6 \times 4$ ve $W^{(2)}$ boyutu $2 \times 6$ olur; 48 fazla sayılmıştır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="aktivasyon-fonksiyonlari" data-min="5">
+<h2>Aktivasyon Fonksiyonları ve Doyma Sorunu</h2>
+<p>Aktivasyon fonksiyonu hem ağa doğrusal olmama (non-linearity) kazandırır hem de geri yayılımda gradyanların nasıl akacağını belirler.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Fonksiyon</th><th>Formül</th><th>Aralık</th><th>Güçlü / Zayıf Yönü</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Sigmoid</strong></td><td>$\sigma(z) = \frac{1}{1+e^{-z}}$</td><td>$(0, 1)$</td><td>İkili olasılık çıkışı için uygun; uçlarda doyma (saturation) ve sıfır merkezli olmama</td></tr>
+    <tr><td><strong>Tanh</strong></td><td>$\tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}}$</td><td>$(-1, 1)$</td><td>Sıfır merkezli (zero-centered), ancak $|z|$ büyüyünce yine doyar</td></tr>
+    <tr><td><strong>ReLU</strong></td><td>$\max(0, z)$</td><td>$[0, \infty)$</td><td>Pozitif bölgede türev 1 (doymaz), hızlı; negatif bölgede <em>dying ReLU</em> riski</td></tr>
+    <tr><td><strong>Leaky ReLU</strong></td><td>$\max(\alpha z, z),\ \alpha \approx 0.01$</td><td>$(-\infty, \infty)$</td><td>Negatif bölgede küçük eğim bırakarak dying ReLU’yu önler</td></tr>
+    <tr><td><strong>GELU</strong></td><td>$z\,\Phi(z)$</td><td>$\approx (-0.17, \infty)$</td><td>Pürüzsüz, sıfır civarında yumuşak geçiş; modern Transformer’larda standart</td></tr>
+    <tr><td><strong>Softmax</strong></td><td>$\frac{e^{z_k}}{\sum_j e^{z_j}}$</td><td>$(0, 1),\ \sum = 1$</td><td>Çok sınıflı çıkış katmanında logit’leri olasılık dağılımına çevirir</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="box box--example">
+  <span class="box__label">Örnek · Softmax ve sayısal kararlılık</span>
+  <p>Logit vektörü $z = [2, 1, 0]$ için $e^z \approx [7.39, 2.72, 1.00]$, toplam $11.11$ ve olasılıklar $[0.665, 0.245, 0.090]$ olur. Pratikte taşmayı (overflow) önlemek için her öğeden $m = \max_j z_j$ çıkarılır: $\text{softmax}(z) = \text{softmax}(z - m)$.</p>
+</div>
+<div class="quiz" id="nn-q2">
+  <p class="quiz__q">Bir gizli katmanda büyük bir negatif bias güncellemesi yüzünden belirli bir ReLU nöronu tüm eğitim örnekleri için $z &lt; 0$ üretmeye başladı. Bu duruma ne ad verilir ve neden kalıcı hale gelebilir?</p>
+  <button class="quiz__opt" data-correct>Dying ReLU; $z &lt; 0$ iken yerel türev 0 olduğu için bu nörondan gradyan akmaz ve ağırlıkları bir daha güncellenmez<span class="why">ReLU’nun negatif yarı düzlemde eğimi tam 0’dır; bu nedenle nöron hiç aktif olmuyorsa gradyan hep 0 kalır.</span></button>
+  <button class="quiz__opt">Exploding gradient; negatif değerler türevi sonsuza taşır<span class="why">ReLU’nun türevi ya 0 ya 1’dir; sonsuza gitmez.</span></button>
+  <button class="quiz__opt">Label smoothing; çıkış olasılıkları dengelenir<span class="why">Label smoothing kayıp hedefini yumuşatır, nöron ölmesiyle ilgisi yoktur.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="ileri-yayilim-izleme" data-min="5">
+<h2>Adım Adım İleri Yayılım (Forward Pass)</h2>
+<p>Girdisi $x = [1.0,\ -0.5]^\top$ olan 2–2–1 boyutlu bir ağı düşün. Gizli katman ağırlıkları $W^{(1)} = \begin{bmatrix} 1.2 &amp; -0.8 \\ -0.5 &amp; 1.0 \end{bmatrix},\ b^{(1)} = [0.2,\ -0.1]^\top$ ve çıkış katmanı $W^{(2)} = [0.9,\ -1.1],\ b^{(2)} = 0.1$ olsun. Aşağıdaki adım adım simülatörde <strong>ReLU</strong> ile <strong>Sigmoid</strong> gizli katmanlarının ürettiği değerleri karşılaştır:</p>
+<div id="nn-fwd-lab"></div>
+<p class="src">Not: Gizli katmandaki 2. nöronun ön-aktivasyonu $z_2^{(1)} = -1.10 &lt; 0$ olur. ReLU bunu tam $0$ yaparken Sigmoid $\approx 0.250$ olarak geçirir.</p>
+</section>
+
+<section class="lsec" id="kayip-fonksiyonlari" data-min="4">
+<h2>Kayıp Fonksiyonları (Loss Functions)</h2>
+<p>Eğitim, model tahmini $\hat{y}$ ile gerçek etiket $y$ arasındaki farkı ölçen kayıp fonksiyonu $L(y, \hat{y})$ değerini küçültme problemidir:</p>
+<ul>
+  <li><strong>Mean Squared Error (MSE — Regresyon):</strong> $L_{\text{MSE}} = \frac{1}{N}\sum_{i=1}^N (y_i - \hat{y}_i)^2$. Sürekli sayısal tahminlerde kullanılır.</li>
+  <li><strong>Binary Cross-Entropy (BCE — İkili Sınıflandırma):</strong> $L_{\text{BCE}} = -\big[y\log \hat{y} + (1 - y)\log(1 - \hat{y})\big]$, burada $\hat{y} = \sigma(z)$.</li>
+  <li><strong>Categorical Cross-Entropy (Çok Sınıflı Sınıflandırma):</strong> $L_{\text{CE}} = -\sum_{k=1}^K y_k \log p_k = -\log p_{y^*}$, burada $p = \text{softmax}(z)$.</li>
+</ul>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · neden sınıflandırmada MSE yerine Cross-Entropy?</span>
+  <p>Sigmoid + Cross-Entropy birleştirildiğinde logit $z$’ye göre türev sadeleşerek $\frac{\partial L}{\partial z} = \hat{y} - y$ olur. Yani model çok emin ama yanlışsa (ör. $y = 1,\ \hat{y} = 0.01$) gradyan büyüktür ve hızla düzelir. Oysa MSE kullanılırsa Sigmoid’in küçük türevi $\hat{y}(1-\hat{y})$ çarpana girer ve öğrenme kilitlenir.</p>
+</div>
+<div class="quiz" id="nn-q3">
+  <p class="quiz__q">3 sınıflı bir problemde doğru sınıf 1. sınıf ($y = [1, 0, 0]$) ve modelin Softmax olasılıkları $p = [0.5, 0.3, 0.2]$ ise Categorical Cross-Entropy kaybı (doğal logaritma $\ln$ ile) kaçtır?</p>
+  <button class="quiz__opt" data-correct>$-\ln(0.5) \approx 0.693$<span class="why">One-hot hedef için yalnızca doğru sınıf terimi kalır: $-\sum y_k \ln p_k = -\ln(0.5) = \ln 2 \approx 0.693$.</span></button>
+  <button class="quiz__opt">$-\ln(0.5) - \ln(0.3) - \ln(0.2)$<span class="why">Yanlış sınıflarda $y_k = 0$ olduğu için onların terimleri kayba eklenmez.</span></button>
+  <button class="quiz__opt">$(1 - 0.5)^2 = 0.25$<span class="why">Bu karesel hata terimidir, cross-entropy değildir.</span></button>
+</div>
+</section>
+
+</article>
+
+<script>
+(function () {
+  if (!window.Lab) return;
+  const host = document.getElementById("nn-fwd-lab");
+  if (!host) return;
+  const x = [1.0, -0.5];
+  const W1 = [[1.2, -0.8], [-0.5, 1.0]];
+  const b1 = [0.2, -0.1];
+  const W2 = [0.9, -1.1];
+  const b2 = 0.1;
+  const sig = (v) => 1 / (1 + Math.exp(-v));
+  const fmt = (v) => v.toFixed(3);
+
+  function buildFrames(actName) {
+    const act = actName === "ReLU" ? (v) => Math.max(0, v) : sig;
+    const z1 = [
+      W1[0][0] * x[0] + W1[0][1] * x[1] + b1[0],
+      W1[1][0] * x[0] + W1[1][1] * x[1] + b1[1]
+    ];
+    const a1 = z1.map(act);
+    const z2 = W2[0] * a1[0] + W2[1] * a1[1] + b2;
+    const yhat = sig(z2);
+    return [
+      { step: 0, z1, a1, z2, yhat, caption: "<strong>Adım 1 · Girdi katmanı:</strong> $x = [1.0,\\ -0.5]^\\top$ ağa verilir." },
+      { step: 1, z1, a1, z2, yhat, caption: `<strong>Adım 2 · Gizli ön-aktivasyon:</strong> $z_1^{(1)} = 1.2(1.0) + (-0.8)(-0.5) + 0.2 = ${fmt(z1[0])}$, $z_2^{(1)} = -0.5(1.0) + 1.0(-0.5) - 0.1 = ${fmt(z1[1])}$.` },
+      { step: 2, z1, a1, z2, yhat, caption: `<strong>Adım 3 · ${actName} aktivasyonu:</strong> $a^{(1)} = [${fmt(a1[0])},\\ ${fmt(a1[1])}]^\\top$. ${actName === "ReLU" ? "Negatif $z_2^{(1)}$ sıfırlandı." : "Sigmoid negatif değeri $(0, 0.5)$ aralığına sıkıştırdı."}` },
+      { step: 3, z1, a1, z2, yhat, caption: `<strong>Adım 4 · Çıkış katmanı (Sigmoid):</strong> $z^{(2)} = 0.9(${fmt(a1[0])}) - 1.1(${fmt(a1[1])}) + 0.1 = ${fmt(z2)}$, olasılık $\\hat{y} = \\sigma(z^{(2)}) = ${fmt(yhat)}$.` }
+    ];
+  }
+
+  const bar = document.createElement("div");
+  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:10px 0";
+  let box = document.createElement("div");
+  host.append(bar, box);
+
+  ["ReLU", "Sigmoid"].forEach((name) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn--sm";
+    btn.textContent = "Gizli aktivasyon: " + name;
+    btn.addEventListener("click", () => {
+      Array.from(bar.children).forEach((b) => b.classList.toggle("btn--accent", b === btn));
+      const fresh = document.createElement("div");
+      box.replaceWith(fresh);
+      box = fresh;
+      Lab.stepper(fresh, {
+        title: "2-2-1 MLP İleri Yayılım · " + name,
+        frames: buildFrames(name),
+        interval: 1500,
+        render(f, idx, stage) {
+          const on = (s) => (f.step === s ? " is-on" : "");
+          const show = (s, val) => (f.step >= s ? val : "—");
+          stage.innerHTML = `<div class="dl-cards">
+            <div class="dl-card${on(0)}"><div class="dl-card__k">Girdi x</div><div class="dl-card__v">[${x.map(fmt).join(", ")}]</div></div>
+            <div class="dl-card${on(1)}"><div class="dl-card__k">Gizli z⁽¹⁾ = W⁽¹⁾x + b⁽¹⁾</div><div class="dl-card__v">${show(1, "[" + f.z1.map(fmt).join(", ") + "]")}</div></div>
+            <div class="dl-card${on(2)}"><div class="dl-card__k">Aktivasyon a⁽¹⁾ (${name})</div><div class="dl-card__v">${show(2, "[" + f.a1.map(fmt).join(", ") + "]")}</div></div>
+            <div class="dl-card${on(3)}"><div class="dl-card__k">Çıkış z⁽²⁾ → ŷ = σ(z⁽²⁾)</div><div class="dl-card__v">${show(3, fmt(f.z2) + " → " + fmt(f.yhat))}</div></div>
+          </div>`;
+        }
+      });
+    });
+    bar.append(btn);
+  });
+  bar.firstChild.click();
+})();
+</script>

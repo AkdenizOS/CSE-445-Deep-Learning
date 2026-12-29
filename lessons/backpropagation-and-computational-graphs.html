@@ -1,0 +1,163 @@
+<style>
+.bp-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.bp-node { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--paper); }
+.bp-node.is-fwd { border-color: var(--info); background: var(--info-bg); }
+.bp-node.is-bwd { border-color: var(--orange-600); background: var(--orange-100); }
+.bp-node__name { font-size: .82rem; color: var(--fg-subtle); font-weight: 600; }
+.bp-node__val { font-family: "JetBrains Mono", monospace; font-size: .95rem; font-weight: 700; color: var(--fg-brand); margin-top: 2px; }
+.bp-node__grad { font-family: "JetBrains Mono", monospace; font-size: .85rem; color: var(--orange-700); margin-top: 2px; }
+</style>
+
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--vize">Vize</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Goodfellow et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Hesaplama Grafikleri ve Geri Yayılım</h1>
+  <p class="lead">Zincir kuralını hesaplama grafiği üzerinde düğüm düğüm çalıştır, kaybolan gradyanın sebebini gör ve Xavier/He başlatmayı öğren.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="hesaplama-grafigi" data-min="4">
+<h2>Hesaplama Grafiği ve Zincir Kuralı (Chain Rule)</h2>
+<p>PyTorch ve JAX gibi modern derin öğrenme kütüphaneleri (autograd / reverse-mode automatic differentiation), her ileri hesabı temel işlemlerden oluşan yönlü çevrimsiz bir <strong>hesaplama grafiğine (computational graph)</strong> dönüştürür.</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · yerel türev × yukarıdan gelen gradyan</span>
+  <p>Bir düğüm $u = f(a, b)$ üretiyorsa ve geri yayılımda üstten $\frac{\partial L}{\partial u}$ (upstream gradient) geliyorsa, girdilere giden gradyanlar:</p>
+  $$\frac{\partial L}{\partial a} = \frac{\partial L}{\partial u} \cdot \frac{\partial u}{\partial a}, \qquad \frac{\partial L}{\partial b} = \frac{\partial L}{\partial u} \cdot \frac{\partial u}{\partial b}$$
+  <p>Bir değişken birden fazla dala gidiyorsa, tüm dallardan dönen gradyanlar <strong>toplanır</strong> (multivariable chain rule).</p>
+</div>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · dört temel kapının geri yayılım davranışı</span>
+  <ul>
+    <li><strong>Toplama kapısı ($+$):</strong> Gradyanı her iki dala aynen dağıtır (<em>distributor</em>).</li>
+    <li><strong>Çarpma kapısı ($\times$):</strong> Girdileri çapraz değiştirerek çarpar (<em>switcher</em>): $a$’ya $b \cdot g$, $b$’ye $a \cdot g$ gider.</li>
+    <li><strong>Max kapısı ($\max(a,b)$):</strong> Gradyanın tamamını büyük olan dala aktarır, diğerine $0$ verir (<em>router</em>).</li>
+    <li><strong>Kopyalama / dallanma:</strong> Dönen gradyanları toplar (<em>adder</em>).</li>
+  </ul>
+</div>
+<div class="quiz" id="bp-q1">
+  <p class="quiz__q">$u = \max(a, b)$ kapısında ileri geçişte $a = 4,\ b = -1$ ve geri yayılımda $\frac{\partial L}{\partial u} = -3$ ise $\left(\frac{\partial L}{\partial a},\ \frac{\partial L}{\partial b}\right)$ nedir?</p>
+  <button class="quiz__opt" data-correct>$(-3,\ 0)$<span class="why">Max kapısı gradyanın tamamını kazanan dala ($a = 4$) yönlendirir; kaybeden dala ($b = -1$) 0 gider.</span></button>
+  <button class="quiz__opt">$(-3,\ -3)$<span class="why">Bu davranış toplama kapısına aittir, max kapısına değil.</span></button>
+  <button class="quiz__opt">$(-12,\ 3)$<span class="why">Bu çarpma kapısı kuralıyla karıştırılmıştır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="geri-yayilim-adimlari" data-min="6">
+<h2>Adım Adım Geri Yayılım (Backpropagation)</h2>
+<p>Tek bir nöron ve karesel kayıp içeren şu küçük grafiği izleyelim: $p = w \cdot x$, $z = p + b$, $\hat{y} = \sigma(z)$ ve $L = \frac{1}{2}(\hat{y} - y)^2$. Başlangıç değerleri $x = 2.0,\ w = 0.5,\ b = -0.5,\ y = 1.0$ ve öğrenme oranı $\eta = 0.5$ olsun. Aşağıdaki adım adım hesaplama grafiğinde önce <strong>ileri geçiş</strong>, sonra <strong>geri yayılım</strong> ve son adımda <strong>SGD ağırlık güncellemesini</strong> izle:</p>
+<div id="bp-lab"></div>
+<div class="box box--example">
+  <span class="box__label">Örnek · neden ara değerler bellekte tutulur?</span>
+  <p>Geri yayılımda $\frac{\partial p}{\partial w} = x$ ve $\sigma'(z) = \hat{y}(1 - \hat{y})$ ifadelerini hesaplamak için ileri geçişteki $x, \hat{y}$ gibi aktivasyonların önbellekte saklanması gerekir. Derin modellerde GPU belleğinin (VRAM) büyük kısmı bu ara aktivasyonlara gider; <em>gradient checkpointing</em> bellekten kazanmak için bunların bir kısmını geri geçişte yeniden hesaplar.</p>
+</div>
+</section>
+
+<section class="lsec" id="kaybolan-ve-patlayan-gradyan" data-min="5">
+<h2>Kaybolan ve Patlayan Gradyanlar</h2>
+<p>$L$ katmanlı bir ağda ilk katmanlara ulaşan gradyan, zincir kuralı gereği her katmanın Jacobiyen matrislerinin çarpımını içerir:</p>
+$$\frac{\partial \mathcal{L}}{\partial h^{(1)}} = \frac{\partial \mathcal{L}}{\partial h^{(L)}} \prod_{k=2}^{L} \frac{\partial h^{(k)}}{\partial h^{(k-1)}}$$
+<ul>
+  <li><strong>Kaybolan gradyan (Vanishing Gradient):</strong> Sigmoid türevinin en büyük değeri $\sigma'(0) = 0.25$’tir. 10 katman geriye giderken $(0.25)^{10} \approx 9.5 \times 10^{-7}$ olur; ilk katmanlar neredeyse hiç öğrenemez.</li>
+  <li><strong>Patlayan gradyan (Exploding Gradient):</strong> Ağırlıkların tekil değerleri 1’den büyükse çarpım üstel büyür, kayıp <code>NaN</code>’a fırlar.</li>
+</ul>
+<div class="box box--rule">
+  <span class="box__label">Kural · dört pratik çözüm</span>
+  <ol>
+    <li><strong>Aktivasyon seçimi:</strong> Sigmoid/Tanh yerine ReLU, Leaky ReLU veya GELU kullan.</li>
+    <li><strong>Doğru başlatma:</strong> Xavier veya He başlatmasıyla varyansı katmanlar boyunca 1 civarında tut.</li>
+    <li><strong>Normalizasyon &amp; Skip Connection:</strong> BatchNorm/LayerNorm ve ResNet artık bağlantıları ($y = F(x) + x$) kullan.</li>
+    <li><strong>Gradient Clipping:</strong> Patlayan gradyanı engellemek için $\|g\|_2 &gt; \tau$ olduğunda $g \leftarrow \frac{\tau}{\|g\|_2} g$ ölçekle.</li>
+  </ol>
+</div>
+<div class="quiz" id="bp-q2">
+  <p class="quiz__q">Sigmoid aktivasyonunun türevi $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ için maksimum değer nedir ve hangi $z$ noktasında alınır?</p>
+  <button class="quiz__opt" data-correct>$0.25$, $z = 0$ noktasında<span class="why">$\sigma(0) = 0.5$ olduğundan $\sigma'(0) = 0.5 \times 0.5 = 0.25$; her $z \neq 0$ için türev daha da küçüktür.</span></button>
+  <button class="quiz__opt">$1.0$, $z = 0$ noktasında<span class="why">$1.0$ değeri $\tanh'(0)$ için geçerlidir, sigmoid için değil.</span></button>
+  <button class="quiz__opt">$0.5$, $z \to \infty$ iken<span class="why">$z \to \infty$ iken sigmoid 1’e doyar ve türev 0’a gider.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="agirlik-baslatma" data-min="5">
+<h2>Ağırlık Başlatma: Xavier ve He</h2>
+<p>Tüm ağırlıkları $0$ ile başlatmak <strong>simetri kırılması (symmetry breaking)</strong> ilkesini bozar: aynı katmandaki her nöron özdeş çıktı ve özdeş gradyan üretir, dolayısıyla yüzlerce nöron tek bir nöron gibi davranır. Rastgele başlatmada ise varyansın katman genişliğine ($n_{\text{in}}, n_{\text{out}}$) göre ayarlanması gerekir:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Yöntem</th><th>Varyans $\text{Var}(W)$</th><th>Ne zaman kullanılır?</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Xavier / Glorot</strong></td><td>$\frac{2}{n_{\text{in}} + n_{\text{out}}}$ (veya $\frac{1}{n_{\text{in}}}$)</td><td>Tanh, Sigmoid ve doğrusal katmanlar</td></tr>
+    <tr><td><strong>He / Kaiming</strong></td><td>$\frac{2}{n_{\text{in}}}$</td><td>ReLU / Leaky ReLU (yarı ekseni sıfırladığı için $2\times$ varyans gerekir)</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="box box--trap">
+  <span class="box__label">Tuzak · bias’lar sıfır başlatılabilir</span>
+  <p>Ağırlık matrisi $W$ rastgele başlatıldığı sürece simetri zaten kırılmıştır; bu nedenle bias vektörü $b$’nin $0$ ile başlatılması standart ve güvenlidir.</p>
+</div>
+<div class="quiz" id="bp-q3">
+  <p class="quiz__q">Girdi boyutu $n_{\text{in}} = 512$ olan bir ReLU katmanında He (Kaiming) Normal başlatması kullanılırsa ağırlıkların standart sapması $\sigma_W$ kaç olmalıdır?</p>
+  <button class="quiz__opt" data-correct>$\sqrt{2 / 512} = 1/16 = 0.0625$<span class="why">He başlatmasında $\text{Var}(W) = 2 / n_{\text{in}} = 2 / 512 = 1/256$, standart sapma $\sqrt{1/256} = 1/16 = 0.0625$.</span></button>
+  <button class="quiz__opt">$2 / 512 \approx 0.0039$<span class="why">Bu değer standart sapma değil, varyanstır ($\sigma_W^2$).</span></button>
+  <button class="quiz__opt">$0$<span class="why">Sıfır başlatma simetri kırılmasını engeller ve eğitimi kilitler.</span></button>
+</div>
+</section>
+
+</article>
+
+<script>
+(function () {
+  if (!window.Lab) return;
+  const host = document.getElementById("bp-lab");
+  if (!host) return;
+  const x = 2.0, w = 0.5, b = -0.5, y = 1.0, lr = 0.5;
+  const p = w * x;
+  const z = p + b;
+  const yhat = 1 / (1 + Math.exp(-z));
+  const L = 0.5 * (yhat - y) * (yhat - y);
+
+  const dL_dyhat = yhat - y;
+  const dyhat_dz = yhat * (1 - yhat);
+  const dL_dz = dL_dyhat * dyhat_dz;
+  const dL_dp = dL_dz * 1;
+  const dL_db = dL_dz * 1;
+  const dL_dw = dL_dp * x;
+  const wNew = w - lr * dL_dw;
+  const bNew = b - lr * dL_db;
+
+  const f = (v) => v.toFixed(4);
+  const frames = [
+    { phase: "fwd", on: "p", caption: `<strong>İleri 1 · Çarpma:</strong> $p = w \\cdot x = 0.5 \\times 2.0 = ${f(p)}$.` },
+    { phase: "fwd", on: "z", caption: `<strong>İleri 2 · Toplama:</strong> $z = p + b = ${f(p)} + (-0.5) = ${f(z)}$.` },
+    { phase: "fwd", on: "yhat", caption: `<strong>İleri 3 · Sigmoid:</strong> $\\hat{y} = \\sigma(${f(z)}) = ${f(yhat)}$.` },
+    { phase: "fwd", on: "L", caption: `<strong>İleri 4 · Kayıp:</strong> $L = \\tfrac{1}{2}(\\hat{y} - y)^2 = \\tfrac{1}{2}(${f(yhat)} - 1)^2 = ${f(L)}$.` },
+    { phase: "bwd", on: "yhat", caption: `<strong>Geri 1 · Kayıp türevi:</strong> $\\frac{\\partial L}{\\partial \\hat{y}} = \\hat{y} - y = ${f(dL_dyhat)}$.` },
+    { phase: "bwd", on: "z", caption: `<strong>Geri 2 · Sigmoid yerel türevi:</strong> $\\sigma'(z) = ${f(dyhat_dz)}$ → $\\frac{\\partial L}{\\partial z} = (${f(dL_dyhat)})(${f(dyhat_dz)}) = ${f(dL_dz)}$.` },
+    { phase: "bwd", on: "p", caption: `<strong>Geri 3 · Toplama kapısı ($z=p+b$):</strong> Gradyan aynen dağılır: $\\frac{\\partial L}{\\partial p} = \\frac{\\partial L}{\\partial b} = ${f(dL_db)}$.` },
+    { phase: "bwd", on: "w", caption: `<strong>Geri 4 · Çarpma kapısı ($p=w\\cdot x$):</strong> $\\frac{\\partial L}{\\partial w} = \\frac{\\partial L}{\\partial p} \\cdot x = (${f(dL_dp)})(2.0) = ${f(dL_dw)}$.` },
+    { phase: "upd", on: "upd", caption: `<strong>SGD Güncelleme ($\\eta=0.5$):</strong> $w \\leftarrow 0.5 - 0.5(${f(dL_dw)}) = ${f(wNew)}$, $b \\leftarrow -0.5 - 0.5(${f(dL_db)}) = ${f(bNew)}$. Yeni $\\hat{y}$ hedef $1.0$'a yaklaşır.` }
+  ];
+
+  Lab.stepper(host, {
+    title: "Hesaplama Grafiği: Forward → Backward → SGD",
+    frames,
+    interval: 1500,
+    render(fr, idx, stage) {
+      const cls = (k) => {
+        if (fr.on === k) return fr.phase === "fwd" ? " is-fwd" : " is-bwd";
+        return "";
+      };
+      const showFwd = (minIdx, val) => (idx >= minIdx ? val : "—");
+      const showBwd = (minIdx, val) => (idx >= minIdx ? val : "—");
+      stage.innerHTML = `<div class="bp-nodes">
+        <div class="bp-node${cls("w")}"><div class="bp-node__name">Parametre w, b</div><div class="bp-node__val">w=${idx >= 8 ? f(wNew) : f(w)}, b=${idx >= 8 ? f(bNew) : f(b)}</div><div class="bp-node__grad">∂L/∂w=${showBwd(7, f(dL_dw))}<br>∂L/∂b=${showBwd(6, f(dL_db))}</div></div>
+        <div class="bp-node${cls("p")}"><div class="bp-node__name">p = w · x</div><div class="bp-node__val">${showFwd(0, f(p))}</div><div class="bp-node__grad">∂L/∂p=${showBwd(6, f(dL_dp))}</div></div>
+        <div class="bp-node${cls("z")}"><div class="bp-node__name">z = p + b</div><div class="bp-node__val">${showFwd(1, f(z))}</div><div class="bp-node__grad">∂L/∂z=${showBwd(5, f(dL_dz))}</div></div>
+        <div class="bp-node${cls("yhat")}"><div class="bp-node__name">ŷ = σ(z)</div><div class="bp-node__val">${showFwd(2, f(yhat))}</div><div class="bp-node__grad">∂L/∂ŷ=${showBwd(4, f(dL_dyhat))}</div></div>
+        <div class="bp-node${cls("L")}"><div class="bp-node__name">L = ½(ŷ − y)²</div><div class="bp-node__val">${showFwd(3, f(L))}</div><div class="bp-node__grad">∂L/∂L=${showBwd(4, "1.0000")}</div></div>
+      </div>`;
+    }
+  });
+})();
+</script>

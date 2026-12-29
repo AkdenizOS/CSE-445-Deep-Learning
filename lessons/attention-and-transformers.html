@@ -1,0 +1,170 @@
+<style>
+.attn-wrap { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; }
+.attn-card { flex: 1 1 230px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--paper); }
+.attn-card.is-on { border-color: var(--blue-600); background: var(--blue-050); }
+.attn-card__t { font-size: .84rem; font-weight: 700; color: var(--fg-subtle); margin-bottom: 6px; }
+.attn-tbl { width: 100%; border-collapse: collapse; font-family: "JetBrains Mono", monospace; font-size: .85rem; }
+.attn-tbl th, .attn-tbl td { border: 1px solid var(--stone-300); padding: 4px 6px; text-align: center; }
+.attn-tbl th { background: var(--stone-100); color: var(--fg-subtle); font-weight: 600; }
+</style>
+
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--final">Final</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Vaswani et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Dikkat Mekanizması ve Transformer Mimarisi</h1>
+  <p class="lead">Q, K, V matrisleriyle Scaled Dot-Product Self-Attention hesapla, Multi-Head ve Positional Encoding’in rolünü kavra, BERT ile GPT’yi ayır.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="scaled-dot-product-attention" data-min="5">
+<h2>Scaled Dot-Product Self-Attention</h2>
+<p><strong>Self-Attention</strong>, bir dizideki her token’ın diğer tüm token’larla doğrudan ($O(1)$ yol uzunluğunda) etkileşmesini sağlar. Girdi matrisi $X \in \mathbb{R}^{n \times d}$ üç öğrenilen doğrusal projeksiyonla <strong>Query ($Q = XW_Q$)</strong>, <strong>Key ($K = XW_K$)</strong> ve <strong>Value ($V = XW_V$)</strong> matrislerine dönüştürülür:</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · Scaled Dot-Product Attention</span>
+  $$\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V$$
+  <p>Burada $Q, K \in \mathbb{R}^{n \times d_k}$, $V \in \mathbb{R}^{n \times d_v}$ ve dikkat ağırlık matrisi $A = \text{softmax}(QK^\top / \sqrt{d_k}) \in \mathbb{R}^{n \times n}$ satır toplamı $1$ olan bir olasılık matrisidir.</p>
+</div>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · neden $\sqrt{d_k}$’ya bölünür?</span>
+  <p>$q$ ve $k$ bileşenleri bağımsız, ortalama $0$ ve varyans $1$ ise nokta çarpımı $q \cdot k = \sum_{i=1}^{d_k} q_i k_i$ toplamının varyansı $d_k$ olur. Büyük $d_k$ (ör. 64 veya 128) değerlerinde skorlar çok büyür, Softmax aşırı keskinleşir (one-hot gibi) ve gradyan neredeyse sıfırlanır. $\sqrt{d_k}$ ile bölmek varyansı tekrar $1$’e çeker.</p>
+</div>
+<div class="quiz" id="tr-q1">
+  <p class="quiz__q">Dizi uzunluğu $n = 1024$ ve anahtar boyutu $d_k = 64$ için standart Self-Attention matrisi $A = \text{softmax}(QK^\top / \sqrt{d_k})$’nın boyutu ve zaman/bellek karmaşıklığı $n$’ye göre nedir?</p>
+  <button class="quiz__opt" data-correct>$1024 \times 1024$ boyutunda, $O(n^2)$ bellek ve $O(n^2 d_k)$ işlem karmaşıklığı<span class="why">Her token diğer tüm $n$ token ile eşleştirildiği için $QK^\top$ matrisi $n \times n$ boyutundadır; uzun bağlam penceresindeki ana darboğaz budur.</span></button>
+  <button class="quiz__opt">$1024 \times 64$ boyutunda, $O(n)$ bellek<span class="why">$1024 \times 64$, $Q$ ve $K$ matrislerinin boyutudur; $QK^\top$ çarpımı $n \times n$ üretir.</span></button>
+  <button class="quiz__opt">$64 \times 64$ boyutunda, $O(d_k^2)$ bellek<span class="why">$QK^\top$ çarpılır, $Q^\top K$ değil.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="self-attention-izleme" data-min="6">
+<h2>3 Token’lık Canlı Self-Attention Hesabı</h2>
+<p>Üç token’lı bir mini dizi (<code>[Kedi, uyudu, yerde]</code>, $d_k = d_v = 2$, $\sqrt{d_k} = \sqrt{2} \approx 1.414$) için $Q, K, V$ matrislerinden başlayarak <strong>skor matrisi → $\sqrt{d_k}$ ölçekleme → satır Softmax → bağlamlı çıktı $Z = AV$</strong> adımlarını gerçek JS hesabıyla izle (ister serbest ister <em>Causal Mask</em> açık modda):</p>
+<div id="attn-lab"></div>
+</section>
+
+<section class="lsec" id="multi-head-ve-konumsal-kodlama" data-min="5">
+<h2>Multi-Head Attention, Positional Encoding ve Blok Yapısı</h2>
+<ul>
+  <li><strong>Multi-Head Attention (MHA):</strong> $d_{\text{model}}$ boyutunu $h$ başlığa bölüp ($d_k = d_{\text{model}}/h$) paralel dikkat hesaplar; her başlık farklı bir ilişkiye (ör. özne–yüklem, zamir referansı, yakın bağlam) odaklanır. Sonuçlar birleştirilip $W_O$ ile projekte edilir: $\text{Concat}(\text{head}_1, \dots, \text{head}_h) W_O$.</li>
+  <li><strong>Positional Encoding:</strong> Self-Attention permütasyona eşdeğişirdir — yani kelime sırasını kendiliğinden bilmez! Sıra bilgisini eklemek için sinüzoidal konum kodlaması, öğrenilebilir konum gömmeleri veya modern LLM’lerde <strong>RoPE (Rotary Position Embedding)</strong> kullanılır.</li>
+  <li><strong>Transformer Bloğu:</strong> Her alt-katman (MHA ve konumsal FFN/MLP) <strong>Residual Connection + LayerNorm</strong> ile sarılır (modern mimarilerde kararlı eğitim için <em>Pre-LN</em>: $x + \text{Sublayer}(\text{LN}(x))$ yaygındır).</li>
+</ul>
+<div class="quiz" id="tr-q2">
+  <p class="quiz__q">Positional Encoding tamamen çıkarılırsa, maskesiz (encoder) bir Transformer’a <code>"Köpek kediyi kovaladı"</code> ile <code>"Kediyi köpek kovaladı"</code> cümleleri verildiğinde ne olur?</p>
+  <button class="quiz__opt" data-correct>Self-Attention permütasyon-eşdeğişir olduğu için aynı token’lar için birebir aynı vektörler üretilir; model kelime sırasını ayırt edemez<span class="why">Nokta çarpımı $q_i \cdot k_j$ ve ağırlıklı toplam yalnızca küme elemanlarına bakar; konum bilgisi olmadan sıra kaybolur.</span></button>
+  <button class="quiz__opt">Softmax toplamı artık 1 etmez<span class="why">Softmax her durumda satır toplamını 1 yapar.</span></button>
+  <button class="quiz__opt">Parametre sayısı yarıya düşer<span class="why">Sinüzoidal positional encoding zaten eğitilebilir parametre içermez.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="encoder-decoder-modelleri" data-min="4">
+<h2>Encoder-Only, Decoder-Only ve Encoder–Decoder Aileleri</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Mimari Ailesi</th><th>Örnekler</th><th>Dikkat Maskesi</th><th>Ön-Eğitim Hedefi / Kullanım</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Encoder-Only</strong></td><td>BERT, RoBERTa</td><td>Çift yönlü (Bidirectional)</td><td>Masked Language Modeling (MLM); sınıflandırma, NER, embedding</td></tr>
+    <tr><td><strong>Decoder-Only</strong></td><td>GPT, Llama, Gemma</td><td>Nedensel (Causal / üst üçgen $-\infty$)</td><td>Next-Token Prediction (otoregresif metin üretimi)</td></tr>
+    <tr><td><strong>Encoder–Decoder</strong></td><td>T5, BART, orijinal Transformer</td><td>Encoder çift yönlü, Decoder causal + Cross-Attention</td><td>Çeviri, özetleme, dizi-dönüşüm görevleri</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="box box--trap">
+  <span class="box__label">Tuzak · causal mask Softmax’tan önce $-\infty$ ile uygulanır</span>
+  <p>Gelecekteki konumları ($j &gt; i$) Softmax <em>sonrasında</em> sıfırlamak satır toplamını bozar. Maske Softmax <em>öncesinde</em> logit matrisine $-\infty$ eklenerek uygulanır ki $e^{-\infty} = 0$ olsun ve kalan geçerli konumların olasılık toplamı tam $1$ kalsın.</p>
+</div>
+<div class="quiz" id="tr-q3">
+  <p class="quiz__q">Decoder-only bir dil modelinde çıkarım (inference) sırasında yeni her token üretilirken geçmiş token’ların $K$ ve $V$ matrislerini tekrar tekrar hesaplamamak için kullanılan tekniğin adı nedir?</p>
+  <button class="quiz__opt" data-correct>KV Cache<span class="why">Önceki adımların Key ve Value tensörleri bellekte tutulur; yeni token için yalnızca kendi $q_t, k_t, v_t$ vektörleri hesaplanıp önbelleğe eklenir.</span></button>
+  <button class="quiz__opt">Weight Decay<span class="why">Weight decay bir düzenlileştirme yöntemidir.</span></button>
+  <button class="quiz__opt">Max Pooling<span class="why">Max pooling CNN’lerde uzamsal küçültme için kullanılır.</span></button>
+</div>
+</section>
+
+</article>
+
+<script>
+(function () {
+  if (!window.Lab) return;
+  const host = document.getElementById("attn-lab");
+  if (!host) return;
+  const toks = ["Kedi", "uyudu", "yerde"];
+  const Q = [[1.0, 0.0], [0.5, 1.0], [0.0, 1.0]];
+  const K = [[1.0, 0.2], [0.2, 1.0], [0.8, 0.8]];
+  const V = [[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]];
+  const scale = Math.sqrt(2);
+  const fmt = (v) => (v === -Infinity ? "-∞" : v.toFixed(2));
+
+  function buildFrames(causal) {
+    const raw = Q.map((q) => K.map((k) => q[0] * k[0] + q[1] * k[1]));
+    const scaled = raw.map((row, i) => row.map((v, j) => (causal && j > i ? -Infinity : v / scale)));
+    const weights = scaled.map((row) => {
+      const m = Math.max(...row);
+      const ex = row.map((v) => (v === -Infinity ? 0 : Math.exp(v - m)));
+      const s = ex.reduce((a, b) => a + b, 0);
+      return ex.map((v) => v / s);
+    });
+    const out = weights.map((w) => [
+      w.reduce((acc, a, j) => acc + a * V[j][0], 0),
+      w.reduce((acc, a, j) => acc + a * V[j][1], 0)
+    ]);
+    return [
+      { step: 0, mat: raw, caption: "<strong>Adım 1 · Ham skorlar $S = Q K^\\top$:</strong> Her satır bir Query token’ının tüm Key’lerle nokta çarpımıdır." },
+      { step: 1, mat: scaled, caption: `<strong>Adım 2 · Ölçekleme ${causal ? "+ Causal Mask ($j>i \\Rightarrow -\\infty$)" : "($/\\sqrt{2}$)" }:</strong> Varyansı dengelemek için skorlar $\\sqrt{d_k} \\approx 1.41$ ile bölünür${causal ? " ve gelecekteki konumlar maskelenir" : ""}.` },
+      { step: 2, mat: weights, caption: "<strong>Adım 3 · Satır bazlı Softmax ($A$):</strong> Her satır toplamı $1.00$ olan dikkat olasılık dağılımına dönüşür." },
+      { step: 3, mat: out, weights, caption: "<strong>Adım 4 · Bağlamlı çıktı $Z = A V$:</strong> Her token’ın yeni temsili, tüm Value vektörlerinin dikkat ağırlıklı ortalamasıdır." }
+    ];
+  }
+
+  function renderMat(rows, colLabels, rowLabels) {
+    return `<table class="attn-tbl"><thead><tr><th></th>${colLabels.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+      rows.map((r, i) => `<tr><th>${rowLabels[i]}</th>${r.map((v) => `<td>${fmt(v)}</td>`).join("")}</tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  const bar = document.createElement("div");
+  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:10px 0";
+  let box = document.createElement("div");
+  host.append(bar, box);
+
+  [
+    { label: "Çift yönlü (Encoder / BERT)", causal: false },
+    { label: "Nedensel maskeli (Decoder / GPT)", causal: true }
+  ].forEach((mode) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn--sm";
+    btn.textContent = mode.label;
+    btn.addEventListener("click", () => {
+      Array.from(bar.children).forEach((b) => b.classList.toggle("btn--accent", b === btn));
+      const fresh = document.createElement("div");
+      box.replaceWith(fresh);
+      box = fresh;
+      Lab.stepper(fresh, {
+        title: "Scaled Dot-Product Self-Attention · " + mode.label,
+        frames: buildFrames(mode.causal),
+        interval: 1600,
+        render(fr, idx, stage) {
+          if (fr.step < 3) {
+            const titles = ["Ham Skorlar QKᵀ", "Ölçeklenmiş Skorlar" + (mode.causal ? " (Maskeli)" : ""), "Dikkat Ağırlıkları A = softmax(·)"];
+            stage.innerHTML = `<div class="attn-wrap">
+              <div class="attn-card is-on"><div class="attn-card__t">${titles[fr.step]}</div>${renderMat(fr.mat, toks, toks)}</div>
+              <div class="attn-card"><div class="attn-card__t">Value Matrisi V (d_v = 2)</div>${renderMat(V, ["v₁", "v₂"], toks)}</div>
+            </div>`;
+          } else {
+            stage.innerHTML = `<div class="attn-wrap">
+              <div class="attn-card"><div class="attn-card__t">Dikkat Ağırlıkları A</div>${renderMat(fr.weights, toks, toks)}</div>
+              <div class="attn-card is-on"><div class="attn-card__t">Çıktı Temsilleri Z = A · V</div>${renderMat(fr.mat, ["z₁", "z₂"], toks)}</div>
+            </div>`;
+          }
+        }
+      });
+    });
+    bar.append(btn);
+  });
+  bar.firstChild.click();
+})();
+</script>

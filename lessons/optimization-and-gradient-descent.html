@@ -1,0 +1,160 @@
+<style>
+.opt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 10px 0; }
+.opt-box { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--paper); }
+.opt-box__title { font-weight: 700; color: var(--fg-brand); margin-bottom: 4px; }
+.opt-box__mono { font-family: "JetBrains Mono", monospace; font-size: .88rem; color: var(--fg-muted); line-height: 1.5; }
+.opt-bar { height: 8px; border-radius: 4px; background: var(--stone-200); overflow: hidden; margin-top: 6px; }
+.opt-bar > i { display: block; height: 100%; background: var(--blue-600); transition: width .25s ease; }
+</style>
+
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--vize">Vize</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Goodfellow et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Optimizasyon: SGD, Momentum ve Adam</h1>
+  <p class="lead">Kayıp yüzeyindeki dar vadileri gör, Momentum ve RMSProp’un bu yüzeyi nasıl düzelttiğini Adam ile karşılaştır.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="batch-mini-batch-sgd" data-min="4">
+<h2>Batch, Stochastic ve Mini-Batch Gradient Descent</h2>
+<p>Geri yayılım $\nabla_\theta L$ gradyanını verir; optimizasyon algoritması (optimizer) ise bu gradyanı kullanarak parametreleri $\theta \leftarrow \theta - \eta \nabla_\theta L$ biçiminde günceller.</p>
+<ul>
+  <li><strong>Batch GD:</strong> Her adımda tüm veri setinin ($N$ örnek) ortalamasını alır. Gradyan kesin ama tek adım çok yavaştır ve belleğe sığmaz.</li>
+  <li><strong>Stochastic GD (SGD, $B=1$):</strong> Her tek örnekte günceller; hızlı ama gürültülüdür ve GPU paralelliğinden yararlanamaz.</li>
+  <li><strong>Mini-Batch SGD ($B \in \{32, 64, 128, \dots\}$):</strong> GPU vektörleştirme hızını korur; mini-batch gürültüsü ise keskin yerel minimumlardan kaçıp daha düz (genelleyen) minimumlara ulaşmaya yardımcı olur.</li>
+</ul>
+<div class="box box--trap">
+  <span class="box__label">Tuzak · öğrenme oranı (learning rate) dengesi</span>
+  <p>$\eta$ çok küçükse yakınsama aşırı yavaşlar; $\eta$ çok büyükse adım vadiyi aşar ve kayıp salınarak ıraksar (diverge). Bu yüzden eğitimde genellikle <strong>warmup + cosine decay</strong> gibi bir öğrenme oranı planlayıcısı (LR schedule) kullanılır.</p>
+</div>
+<div class="quiz" id="opt-q1">
+  <p class="quiz__q">10.000 örneklik bir eğitim setinde mini-batch boyutu $B = 200$ ise 1 tam epoch boyunca kaç parametre güncellemesi (iteration/step) yapılır?</p>
+  <button class="quiz__opt" data-correct>50 adım<span class="why">$10{,}000 / 200 = 50$ mini-batch; her mini-batch 1 güncelleme adımıdır.</span></button>
+  <button class="quiz__opt">200 adım<span class="why">200, tek adımdaki örnek sayısıdır (batch size).</span></button>
+  <button class="quiz__opt">10.000 adım<span class="why">Bu ancak $B = 1$ (saf SGD) olduğunda geçerlidir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="momentum-ve-nesterov" data-min="5">
+<h2>Momentum ve Nesterov İvmesi</h2>
+<p>Kayıp yüzeyi bir eksende çok dik, diğer eksende çok sığ (<em>ill-conditioned ravine</em>) olduğunda standart SGD dik duvarlar arasında zikzak çizer ama vadi boyunca çok yavaş ilerler.</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · Momentum güncellemesi</span>
+  $$v_t = \beta v_{t-1} + g_t, \qquad \theta_t = \theta_{t-1} - \eta v_t \qquad (\text{tipik } \beta = 0.9)$$
+  <p><strong>Nesterov Accelerated Gradient (NAG)</strong> ise gradyanı mevcut $\theta_{t-1}$ noktasında değil, momentumun götüreceği ileri bakış noktasında ($\theta_{t-1} - \eta \beta v_{t-1}$) hesaplayarak dönüşlerde daha erken fren yapar.</p>
+</div>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · zıt işaretler birbirini söndürür</span>
+  <p>Dik eksende gradyan her adımda $+, -, +, -$ diye işaret değiştirir; hareketli ortalama $v_t$ bu salınımı iptal eder. Vadi ekseninde ise gradyan hep aynı işaretlidir; hız birikerek yaklaşık $\frac{1}{1-\beta}$ (yani $\beta = 0.9$ için $10\times$) kat hızlanır.</p>
+</div>
+<div class="quiz" id="opt-q2">
+  <p class="quiz__q">Sabit bir $g$ gradyanı altında Momentum ($\beta = 0.9$) hız vektörü $v_t = \beta v_{t-1} + g$ uzun vadede hangi sınır değerine yaklaşır?</p>
+  <button class="quiz__opt" data-correct>$10 g$<span class="why">Geometrik seri toplamı $\sum_{k=0}^\infty \beta^k g = \frac{g}{1-\beta} = \frac{g}{0.1} = 10g$.</span></button>
+  <button class="quiz__opt">$0.9 g$<span class="why">$0.9g$ yalnızca tek adımın sönümlenmiş payıdır; sabit gradyan birikir.</span></button>
+  <button class="quiz__opt">$g$<span class="why">$\beta = 0$ olsaydı $v_t = g$ kalırdı.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="adaptif-yontemler-adam" data-min="5">
+<h2>Adaptif Öğrenme Oranları: RMSProp, Adam ve AdamW</h2>
+<p>Momentum tüm parametrelere aynı öğrenme oranını uygular. Oysa bazı parametreler çok sık ve büyük gradyan alırken (ör. sık geçen kelimeler), bazıları seyrek ve küçük gradyan alır. <strong>AdaGrad</strong> gradyan karelerini biriktirerek her parametreye ayrı adım boyu verir; ancak toplam hiç azalmadığı için öğrenme erken durabilir. <strong>RMSProp</strong> bunun yerine üstel hareketli ortalama kullanır.</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · Adam (Adaptive Moment Estimation)</span>
+  $$m_t = \beta_1 m_{t-1} + (1 - \beta_1) g_t \qquad (\text{1. moment, } \beta_1 = 0.9)$$
+  $$v_t = \beta_2 v_{t-1} + (1 - \beta_2) g_t^2 \qquad (\text{2. moment, } \beta_2 = 0.999)$$
+  $$\hat{m}_t = \frac{m_t}{1 - \beta_1^t}, \qquad \hat{v}_t = \frac{v_t}{1 - \beta_2^t}, \qquad \theta_t = \theta_{t-1} - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}$$
+</div>
+<div class="box box--example">
+  <span class="box__label">Örnek · Adam vs. AdamW</span>
+  <p>L2 cezasını doğrudan gradyana eklemek ($g_t + \lambda \theta$) Adam’ın $\sqrt{\hat{v}_t}$ bölmesiyle etkileşime girip weight decay etkisini bozar. <strong>AdamW</strong> ağırlık sönümlemeyi adaptif adımdan ayırır (<em>decoupled weight decay</em>): $\theta_t = \theta_{t-1} - \eta \lambda \theta_{t-1} - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}$. Modern Transformer eğitiminde varsayılan seçimdir.</p>
+</div>
+<div class="quiz" id="opt-q3">
+  <p class="quiz__q">Adam’da $\epsilon \approx 10^{-8}$ sabitinin paydaya ($\sqrt{\hat{v}_t} + \epsilon$) eklenmesinin amacı nedir?</p>
+  <button class="quiz__opt" data-correct>Sıfıra bölmeyi (division by zero) ve aşırı büyük adımları önlemek<span class="why">$\hat{v}_t$ çok küçük veya 0 olduğunda $\hat{m}_t / \sqrt{\hat{v}_t}$ sayısal taşmaya yol açar.</span></button>
+  <button class="quiz__opt">Gradyanın işaretini tersine çevirmek<span class="why">$\epsilon &gt; 0$ yalnızca paydada alt sınır oluşturur, işareti değiştirmez.</span></button>
+  <button class="quiz__opt">Bias düzeltmesini devre dışı bırakmak<span class="why">Bias düzeltmesi $1-\beta^t$ bölenleriyle yapılır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="optimizasyon-karsilastirma" data-min="4">
+<h2>Canlı Karşılaştırma: Eliptik Vadide SGD, Momentum ve Adam</h2>
+<p>Dar vadi fonksiyonu $L(w_1, w_2) = 0.5\,w_1^2 + 5\,w_2^2$ (gradyan: $g_1 = w_1,\ g_2 = 10 w_2$) üzerinde $(w_1, w_2) = (4.0,\ 1.0)$ noktasından başlayalım ($L_0 = 13.0$). Aşağıdaki simülatör <strong>SGD ($\eta=0.18$)</strong>, <strong>Momentum ($\eta=0.05,\ \beta=0.8$)</strong> ve <strong>Adam ($\eta=0.4$)</strong> algoritmalarını gerçek JS ile aynı anda koşturur:</p>
+<div id="opt-lab"></div>
+</section>
+
+</article>
+
+<script>
+(function () {
+  if (!window.Lab) return;
+  const host = document.getElementById("opt-lab");
+  if (!host) return;
+  const loss = (w1, w2) => 0.5 * w1 * w1 + 5 * w2 * w2;
+  const grad = (w1, w2) => [w1, 10 * w2];
+
+  let sgd = { w: [4.0, 1.0] };
+  let mom = { w: [4.0, 1.0], v: [0, 0] };
+  let adm = { w: [4.0, 1.0], m: [0, 0], v: [0, 0] };
+
+  const snap = (t, cap) => ({
+    t,
+    sgd: { w: sgd.w.slice(), l: loss(...sgd.w) },
+    mom: { w: mom.w.slice(), l: loss(...mom.w) },
+    adm: { w: adm.w.slice(), l: loss(...adm.w) },
+    caption: cap
+  });
+
+  const frames = [snap(0, "<strong>Adım 0:</strong> Üç yöntem de $(4.00,\\ 1.00)$ noktasında, başlangıç kaybı $L = 13.00$.")];
+  for (let t = 1; t <= 12; t++) {
+    // SGD (lr = 0.18 -> w2 oscillates heavily because 1 - 10*0.18 = -0.8)
+    const gs = grad(...sgd.w);
+    sgd.w = [sgd.w[0] - 0.18 * gs[0], sgd.w[1] - 0.18 * gs[1]];
+
+    // Momentum (lr = 0.05, beta = 0.8)
+    const gm = grad(...mom.w);
+    mom.v = [0.8 * mom.v[0] + gm[0], 0.8 * mom.v[1] + gm[1]];
+    mom.w = [mom.w[0] - 0.05 * mom.v[0], mom.w[1] - 0.05 * mom.v[1]];
+
+    // Adam (lr = 0.4, b1 = 0.9, b2 = 0.999)
+    const ga = grad(...adm.w);
+    for (let j = 0; j < 2; j++) {
+      adm.m[j] = 0.9 * adm.m[j] + 0.1 * ga[j];
+      adm.v[j] = 0.999 * adm.v[j] + 0.001 * ga[j] * ga[j];
+      const mh = adm.m[j] / (1 - Math.pow(0.9, t));
+      const vh = adm.v[j] / (1 - Math.pow(0.999, t));
+      adm.w[j] -= 0.4 * mh / (Math.sqrt(vh) + 1e-8);
+    }
+
+    const note = t === 1
+      ? "<strong>Adım 1:</strong> SGD'de $w_2$ hemen $-0.80$'e sıçradı (vadi duvarına çarptı); Adam iki eksende de dengeli adım attı."
+      : t === 12
+        ? "<strong>Adım 12:</strong> Momentum ve Adam kaybı hızla $0$'a yaklaştırırken SGD hâlâ sığ $w_1$ ekseninde geride."
+        : `<strong>Adım ${t}:</strong> $L_{\\text{SGD}} = ${loss(...sgd.w).toFixed(3)}$, $L_{\\text{Mom}} = ${loss(...mom.w).toFixed(3)}$, $L_{\\text{Adam}} = ${loss(...adm.w).toFixed(3)}$.`;
+    frames.push(snap(t, note));
+  }
+
+  const fmt = (v) => v.toFixed(2);
+  const pct = (l) => Math.min(100, Math.max(1, (l / 13.0) * 100)).toFixed(1);
+
+  Lab.stepper(host, {
+    title: "L(w₁, w₂) = 0.5 w₁² + 5 w₂² Üzerinde 12 Adım",
+    frames,
+    interval: 900,
+    render(f, i, stage) {
+      const card = (name, d) => `<div class="opt-box">
+        <div class="opt-box__title">${name}</div>
+        <div class="opt-box__mono">w = (${fmt(d.w[0])}, ${fmt(d.w[1])})<br>L = <strong>${d.l.toFixed(3)}</strong></div>
+        <div class="opt-bar"><i style="width:${pct(d.l)}%"></i></div>
+      </div>`;
+      stage.innerHTML = `<div class="opt-grid">
+        ${card("SGD (η=0.18)", f.sgd)}
+        ${card("Momentum (η=0.05, β=0.8)", f.mom)}
+        ${card("Adam (η=0.40)", f.adm)}
+      </div>`;
+    }
+  });
+})();
+</script>

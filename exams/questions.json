@@ -1,0 +1,354 @@
+{
+ "$schema": "https://raw.githubusercontent.com/AkdenizOS/.github/main/schemas/questions.schema.json",
+ "version": 2,
+ "groups": [
+  {
+   "id": "alistirma",
+   "title": "Alıştırma soruları",
+   "note": "Temel Derin Öğrenme çekirdek müfredatı kavram kontrol soruları (resmi çıkmış sınav arşivi henüz boş)",
+   "exam": "practice",
+   "primary": true
+  }
+ ],
+ "topics": [
+  {
+   "id": "neural-networks-and-activations",
+   "title": "Yapay Sinir Ağları ve Aktivasyon Fonksiyonları",
+   "category": "Vize",
+   "lesson": "neural-networks-and-activations"
+  },
+  {
+   "id": "backpropagation-and-computational-graphs",
+   "title": "Hesaplama Grafikleri ve Geri Yayılım",
+   "category": "Vize",
+   "lesson": "backpropagation-and-computational-graphs"
+  },
+  {
+   "id": "optimization-and-gradient-descent",
+   "title": "Optimizasyon: SGD, Momentum ve Adam",
+   "category": "Vize",
+   "lesson": "optimization-and-gradient-descent"
+  },
+  {
+   "id": "regularization-and-normalization",
+   "title": "Düzenlileştirme ve Normalizasyon Teknikleri",
+   "category": "Vize",
+   "lesson": "regularization-and-normalization"
+  },
+  {
+   "id": "convolutional-neural-networks",
+   "title": "Evrişimli Sinir Ağları (CNN)",
+   "category": "Final",
+   "lesson": "convolutional-neural-networks"
+  },
+  {
+   "id": "recurrent-networks-and-lstm",
+   "title": "Yinelemeli Sinir Ağları: RNN, LSTM ve GRU",
+   "category": "Final",
+   "lesson": "recurrent-networks-and-lstm"
+  },
+  {
+   "id": "attention-and-transformers",
+   "title": "Dikkat Mekanizması ve Transformer Mimarisi",
+   "category": "Final",
+   "lesson": "attention-and-transformers"
+  },
+  {
+   "id": "generative-models-and-transfer-learning",
+   "title": "Üretici Modeller ve Transfer Öğrenmesi",
+   "category": "Final",
+   "lesson": "generative-models-and-transfer-learning"
+  }
+ ],
+ "papers": [],
+ "questions": [
+  {
+   "id": "dl-nn-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["neural-networks-and-activations"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Gizli katmanlarında hiç doğrusal olmayan (non-linear) aktivasyon fonksiyonu kullanılmayan 10 katmanlı bir ileri beslemeli sinir ağı (MLP), ifade gücü bakımından aşağıdakilerden hangisine eşdeğerdir?",
+   "options": [
+    "Tek bir doğrusal dönüşüme (tek katmanlı doğrusal modele)",
+    "Evrensel fonksiyon yaklaştırıcısına (Universal Approximator)",
+    "İki katmanlı ReLU ağına",
+    "En az 10 dereceli bir polinom modele"
+   ],
+   "answer": 0,
+   "why": "Doğrusal dönüşümlerin bileşkesi yine doğrusaldır: W_10(...W_2(W_1 x)...) = W_eff x. Doğrusal olmayan aktivasyon olmadan derinlik ifade gücünü artırmaz.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-nn-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["neural-networks-and-activations"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Birbirini dışlayan (mutually exclusive) K = 5 sınıflı bir görüntü sınıflandırma probleminin çıkış katmanı ve kayıp fonksiyonu için en uygun standart çift hangisidir?",
+   "options": [
+    "Lineer çıkış + Mean Squared Error (MSE)",
+    "Softmax çıkışı + Categorical Cross-Entropy kaybı",
+    "ReLU çıkışı + Binary Cross-Entropy kaybı",
+    "Tanh çıkışı + Hinge kaybı"
+   ],
+   "answer": 1,
+   "why": "Softmax logit vektörünü toplamı 1 olan geçerli bir olasılık dağılımına çevirir; Categorical Cross-Entropy ise doğru sınıfın negatif log-olasılığını (-log p_y) minimize eder.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-bp-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["backpropagation-and-computational-graphs"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Bir hesaplama grafiğindeki çarpma düğümü z = x · y için ileri geçişte x = 3, y = -2 ve geri yayılımda yukarıdan gelen (upstream) gradyan dL/dz = 4 ise, dL/dx ve dL/dy sırasıyla nedir?",
+   "options": [
+    "dL/dx = 12, dL/dy = -8",
+    "dL/dx = -8, dL/dy = 12",
+    "dL/dx = 4, dL/dy = 4",
+    "dL/dx = -2, dL/dy = 3"
+   ],
+   "answer": 1,
+   "why": "Çarpma kapısında yerel türevler çaprazlanır: dz/dx = y = -2 ve dz/dy = x = 3. Zincir kuralıyla dL/dx = 4 · (-2) = -8 ve dL/dy = 4 · 3 = 12 bulunur.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-bp-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["backpropagation-and-computational-graphs"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Derin bir ReLU ağında ağırlıkları sıfırla başlatmak yerine He (Kaiming) başlatması kullanmanın iki temel nedeni nedir?",
+   "options": [
+    "Simetriyi kırmak ve ReLU'nun yarı ekseni sıfırlamasına rağmen aktivasyon/gradyan varyansını katmanlar boyunca sabit tutmak",
+    "Öğrenme oranını otomatik sıfırlamak ve eğitim verisini normalize etmek",
+    "Bias terimlerini ortadan kaldırmak ve ağırlıkları negatif yapmak",
+    "Sadece son katmandaki gradyanı büyütüp ilk katmanları dondurmak"
+   ],
+   "answer": 0,
+   "why": "Tüm ağırlıklar 0 (veya aynı sabit) olursa aynı katmandaki nöronlar özdeş gradyan alır (simetri kırılmaz). He başlatması Var(W) = 2/n_in seçerek ReLU'nun yarı dağılımı kesmesini telafi eder.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-opt-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["optimization-and-gradient-descent"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Dar ve uzun bir vadi (ravine) biçimindeki kayıp yüzeyinde standart SGD'ye Momentum eklemenin temel faydası nedir?",
+   "options": [
+    "Her parametre için ikinci türevi tam Hessian matrisiyle hesaplar",
+    "Salınım yapan dik doğrultudaki zıt işaretli gradyanları sönümler, tutarlı vadi ekseninde ilerlemeyi hızlandırır",
+    "Mini-batch boyutunu her adımda ikiye katlar",
+    "Öğrenme oranını her epoch'ta sıfıra indirir"
+   ],
+   "answer": 1,
+   "why": "Üstel hareketli ortalama v_t = beta*v_{t-1} + g_t, işaret değiştiren dik yönlerdeki bileşenleri birbirini götürerek bastırır ve aynı yönde biriken gradyanları büyütür.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-opt-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["optimization-and-gradient-descent"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Adam optimizasyon algoritmasında m_hat = m_t / (1 - beta_1^t) ve v_hat = v_t / (1 - beta_2^t) biçimindeki bias correction (yanlılık düzeltmesi) neden gereklidir?",
+   "options": [
+    "m_0 ve v_0 sıfırdan başladığı için ilk adımlarda (t küçükken) moment tahminlerinin sıfıra doğru yanlı olmasını düzeltmek için",
+    "Gradyanların sonsuza gitmesini engellemek için t -> sonsuz iken adımı sıfırlamak için",
+    "L1 düzenlileştirmesini ağırlıklara eklemek için",
+    "Öğrenme oranını negatif işaretli hale getirmek için"
+   ],
+   "answer": 0,
+   "why": "Özellikle beta_2 = 0.999 olduğunda v_1 = 0.001 g_1^2 çok küçük kalır; 1 - beta_2^t bölümü ilk adımlardaki bu sıfır yanlılığını düzeltir ve t büyüdükçe 1'e yaklaşır.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-reg-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["regularization-and-normalization"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Inverted Dropout (düşürme olasılığı p = 0.5) uygulanan bir katmanda eğitim ve değerlendirme (eval/test) modları arasındaki doğru fark hangisidir?",
+   "options": [
+    "Eğitimde aktif nöronlar 1/(1-p) ile ölçeklenir; testte tüm nöronlar ölçekleme olmadan (olduğu gibi) kullanılır",
+    "Eğitimde ölçekleme yapılmaz; testte nöronlar yine rastgele %50 kapatılır",
+    "Hem eğitimde hem testte tüm çıktılar 0.5 ile çarpılır",
+    "Dropout yalnızca test aşamasında overfitting'i gizlemek için açılır"
+   ],
+   "answer": 0,
+   "why": "Inverted Dropout, beklenen aktivasyon büyüklüğünü korumak için eğitim sırasında kalan nöronları 1/(1-p) ile böler; böylece çıkarım (inference) aşamasında ekstra çarpım gerekmez.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-reg-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["regularization-and-normalization"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Transformer gibi dizi modellerinde Batch Normalization yerine genellikle Layer Normalization tercih edilmesinin başlıca sebebi nedir?",
+   "options": [
+    "Layer Normalization ortalama ve varyansı mini-batch yerine her örneğin kendi özellik (feature) ekseni boyunca hesaplar; batch boyutundan ve değişken dizi uzunluğundan bağımsızdır",
+    "Layer Normalization öğrenilebilir gamma ve beta parametreleri içermez",
+    "Batch Normalization yalnızca 1 boyutlu vektörlerde çalışır, 2B görüntülerde çalışmaz",
+    "Layer Normalization türev gerektirmediği için backpropagation'ı atlar"
+   ],
+   "answer": 0,
+   "why": "LayerNorm her token'ın kendi d_model boyutlu vektörünü normalize eder; küçük batch boyutlarında veya değişken uzunluklu dizilerde mini-batch istatistiği gürültüsüne maruz kalmaz.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-cnn-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["convolutional-neural-networks"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Boyutu 32 x 32 x 3 olan bir görüntüye 16 adet 5 x 5 filtre (padding P = 2, stride S = 2, her filtre için 1 bias) uygulanırsa çıkış boyutları ve toplam eğitilebilir parametre sayısı sırasıyla nedir?",
+   "options": [
+    "Çıkış: 16 x 16 x 16, Parametre: 1216",
+    "Çıkış: 14 x 14 x 16, Parametre: 416",
+    "Çıkış: 16 x 16 x 3, Parametre: 1200",
+    "Çıkış: 32 x 32 x 16, Parametre: 1216"
+   ],
+   "answer": 0,
+   "why": "H_out = floor((32 + 2*2 - 5)/2) + 1 = floor(31/2) + 1 = 15 + 1 = 16 -> 16 x 16 x 16. Parametre sayısı: (5 * 5 * 3 + 1) * 16 = 76 * 16 = 1216.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-cnn-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["convolutional-neural-networks"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "ResNet mimarisindeki artık (residual) bağlantı y = F(x) + x, çok derin ağların eğitimini nasıl kolaylaştırır?",
+   "options": [
+    "Tüm evrişim katmanlarını kaldırarak parametre sayısını sıfıra indirir",
+    "Geri yayılımda dy/dx = dF/dx + I biçiminde doğrudan bir özdeşlik (identity) gradyan yolu açar ve bloğun sıfır artığı (identity mapping) öğrenmesini kolaylaştırır",
+    "Max pooling yerine her katmanda dropout uygular",
+    "Girdi çözünürlüğünü her katmanda iki katına çıkarır"
+   ],
+   "answer": 1,
+   "why": "Toplama düğümü gradyanı doğrudan x'e iletir (dy/dx = dF/dx + I); böylece derinlik arttıkça oluşan degradation (bozulma) ve vanishing gradient sorunu hafifler.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-rnn-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["recurrent-networks-and-lstm"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Standart (vanilla) bir RNN'in uzun dizilerde uzak geçmişteki bağımlılıkları öğrenmekte zorlanmasının temel matematiksel nedeni nedir?",
+   "options": [
+    "BPTT sırasında aynı W_hh matrisinin ve aktivasyon türevlerinin zaman adımları boyunca defalarca çarpılması gradyanların üstel olarak kaybolmasına veya patlamasına yol açar",
+    "RNN her zaman adımında farklı ağırlık matrisi kullandığı için belleğe sığmaz",
+    "RNN yalnızca ikili (0/1) girdiler kabul eder",
+    "Gizli durum vektörü h_t her adımda rastgele sıfırlanır"
+   ],
+   "answer": 0,
+   "why": "T adım geriye giderken dh_T/dh_1 çarpımı (W_hh^T)^k ve tanh' türevlerini içerir; en büyük tekil değer < 1 ise gradyan üstel sönümlenir, > 1 ise patlar.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-rnn-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["recurrent-networks-and-lstm"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Bir LSTM hücresinde uzun dönemli bilginin ve gradyanın kesintisiz akmasını sağlayan temel yapı hangisidir?",
+   "options": [
+    "Toplamsal (additive) güncelleme kullanan hücre durumu (cell state): C_t = f_t * C_{t-1} + i_t * C_tilde_t",
+    "Her adımda uygulanan 2B evrişim katmanı",
+    "Yalnızca çıktı kapısının (output gate) ReLU ile çarpılması",
+    "Ağırlıkların her zaman adımında paylaşımının kapatılması"
+   ],
+   "answer": 0,
+   "why": "Cell state C_t boyunca matris çarpımı veya tanh ezmesi olmadan toplamsal bir otoyol bulunur; forget gate f_t ≈ 1 olduğunda bilgi ve gradyan uzun adımlar boyunca korunur.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-tr-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["attention-and-transformers"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Scaled Dot-Product Attention formülü Softmax((Q K^T) / sqrt(d_k)) V içinde 1 / sqrt(d_k) ölçekleme çarpanı neden kullanılır?",
+   "options": [
+    "d_k büyüdükçe Q K^T nokta çarpımlarının varyansı d_k ile büyür; bölme işlemi Softmax'ın aşırı doygunluğa gidip gradyanların sıfırlanmasını önler",
+    "Matris boyutlarını kare hale getirmek için gereklidir",
+    "Pozisyon bilgilerini (Positional Encoding) matrise ekler",
+    "Dikkat karmaşıklığını O(n^2)'den O(n)'e düşürür"
+   ],
+   "answer": 0,
+   "why": "Birim varyanslı bağımsız bileşenler için q·k çarpımının varyansı d_k'dır. sqrt(d_k) ile bölünmezse büyük d_k değerlerinde skorlar aşırı büyür, softmax tek bir öğeye 1'e yakın ağırlık verir ve gradyanlar kaybolur.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-tr-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["attention-and-transformers"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "GPT benzeri otoregresif (decoder-only) bir Transformer'da eğitim sırasında nedensel maskeleme (causal masking) nasıl uygulanır?",
+   "options": [
+    "Softmax öncesinde gelecekteki konumlara (j > i) karşılık gelen dikkat skorlarına -sonsuz eklenir; böylece Softmax sonrası ağırlıkları 0 olur",
+    "Softmax sonrasında tüm matris 0.5 ile çarpılır",
+    "Positional Encoding vektörleri ters çevrilir",
+    "Query matrisi tamamen sıfırlanır"
+   ],
+   "answer": 0,
+   "why": "Softmax öncesinde üst üçgene (j > i) -inf eklemek exp(-inf) = 0 üretir; böylece i. token yalnızca <= i konumlarına dikkat edebilir ve gelecekten bilgi sızmaz.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-gen-01",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["generative-models-and-transfer-learning"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Variational Autoencoder (VAE) eğitiminde reparameterization trick (z = mu + sigma * epsilon, epsilon ~ N(0, I)) kullanılmasının temel amacı nedir?",
+   "options": [
+    "Rastgeleliği parametrelerden bağımsız epsilon değişkenine taşıyarak mu ve sigma üzerinden geri yayılım (backpropagation) yapılabilmesini sağlamak",
+    "KL divergence terimini kayıp fonksiyonundan tamamen çıkarmak",
+    "Decoder ağını doğrusal bir katmana indirgemek",
+    "Girdi görüntülerinin çözünürlüğünü yarıya indirmek"
+   ],
+   "answer": 0,
+   "why": "Doğrudan z ~ N(mu, sigma^2) örnekleme düğümünden mu ve sigma'ya türev alınamaz; z = mu + sigma * epsilon yazımı gradyanın mu ve sigma'ya akmasını sağlar.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  },
+  {
+   "id": "dl-gen-02",
+   "type": "mcq",
+   "group": "alistirma",
+   "topics": ["generative-models-and-transfer-learning"],
+   "exam": "practice",
+   "lang": "tr",
+   "stem": "Büyük bir ön-eğitimli modelde LoRA (Low-Rank Adaptation) ile d x d boyutlu bir ağırlık matrisini (ör. d = 1024, r = 8) uyarlamanın temel avantajı nedir?",
+   "options": [
+    "Orijinal W dondurulur; d^2 = 1.048.576 parametre yerine yalnızca Delta_W = B A (2 * d * r = 16.384 parametre) eğitilir ve çıkarımda W + BA olarak birleştirilebilir",
+    "Modelin tüm katman sayısı r'ye düşürülür",
+    "Hiçbir etiketli veri olmadan model sıfırdan eğitilir",
+    "Aktivasyon fonksiyonlarının tümü lineer yapılır"
+   ],
+   "answer": 0,
+   "why": "LoRA, ağırlık güncellemesinin düşük ranklı (r << d) olduğunu varsayar; eğitilebilir parametre ve optimizer bellek maliyetini dramatik biçimde azaltır ve çıkarımda ek gecikme yaratmadan W ile toplanabilir.",
+   "ref": "Alıştırma · Temel Derin Öğrenme müfredatı"
+  }
+ ]
+}

@@ -1,0 +1,89 @@
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--final">Final</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Goodfellow et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Üretici Modeller ve Transfer Öğrenmesi</h1>
+  <p class="lead">Autoencoder’dan VAE, GAN ve Diffusion modellerine geç; ardından büyük ön-eğitimli modelleri Fine-Tuning ve LoRA ile uyarla.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="autoencoder-ve-vae" data-min="5">
+<h2>Autoencoder ve Variational Autoencoder (VAE)</h2>
+<p>Ayırt edici (discriminative) modeller $P(y \mid x)$ olasılığını öğrenirken, <strong>üretici (generative) modeller</strong> verinin kendisini ($P(x)$ veya $P(x \mid y)$) modelleyip yeni gerçekçi örnekler üretebilir.</p>
+<p>Standart bir <strong>Autoencoder</strong> girdiyi $x \to z$ (encoder) düşük boyutlu bir darboğaza (latent space) sıkıştırır ve $z \to \hat{x}$ (decoder) yeniden kurar. Ancak gizli uzayı düzenli olmadığı için rastgele bir $z$ çekildiğinde anlamsız çıktılar çıkabilir.</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · VAE ELBO Kaybı ve Reparameterization Trick</span>
+  <p><strong>Variational Autoencoder (VAE)</strong>, encoder çıkışında tek bir vektör yerine bir Gauss dağılımı parametreleri $(\mu, \log\sigma^2)$ üretir ve şu kaybı (negatif ELBO) minimize eder:</p>
+  $$\mathcal{L}_{\text{VAE}} = \underbrace{-\mathbb{E}_{q_\phi(z \mid x)}[\log p_\theta(x \mid z)]}_{\text{Yeniden Kurma (Reconstruction)}} + \underbrace{D_{\text{KL}}\!\left(q_\phi(z \mid x)\,\|\,\mathcal{N}(0, I)\right)}_{\text{Düzenlileştirme (KL Divergence)}}$$
+  <p>Örnekleme düğümünden gradyan geçirebilmek için <strong>Reparameterization Trick</strong> kullanılır: $z = \mu + \sigma \odot \epsilon,\ \epsilon \sim \mathcal{N}(0, I)$.</p>
+</div>
+<div class="quiz" id="gen-q1">
+  <p class="quiz__q">VAE kayıp fonksiyonundaki $D_{\text{KL}}(q_\phi(z \mid x) \| \mathcal{N}(0, I))$ terimi kaldırılırsa model pratikte neye dönüşür?</p>
+  <button class="quiz__opt" data-correct>Gizli uzayı standart normale zorlanmayan (düzensiz / delikli) standart bir Autoencoder benzeri yapıya<span class="why">KL terimi olmadan encoder varyansı $\sigma \to 0$’a küçültüp her noktayı keyfi bir $\mu$’ya koyar; rastgele $z \sim \mathcal{N}(0, I)$ örneklemesi bozulur.</span></button>
+  <button class="quiz__opt">Bir GAN ayrıştırıcısına (Discriminator)<span class="why">VAE’de rakip bir discriminator ağı yoktur.</span></button>
+  <button class="quiz__opt">Sınıflandırıcı bir Softmax katmanına<span class="why">Yeniden kurma kaybı hâlâ gözetimsiz bir girdi yeniden üretimidir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="gan-ve-difuzyon" data-min="5">
+<h2>GAN ve Diffusion Modelleri</h2>
+<p><strong>Generative Adversarial Networks (GAN)</strong>, iki ağı sıfır toplamlı bir minimax oyununda yarıştırır: <strong>Generator ($G$)</strong> gürültüden $z \sim p(z)$ sahte örnek üretir; <strong>Discriminator ($D$)</strong> gerçek ve sahte örnekleri ayırmaya çalışır:</p>
+$$\min_G \max_D \; \mathbb{E}_{x \sim p_{\text{data}}}[\log D(x)] + \mathbb{E}_{z \sim p(z)}[\log(1 - D(G(z)))]$$
+<div class="box box--trap">
+  <span class="box__label">Tuzak · GAN eğitimi kararsızdır (Mode Collapse)</span>
+  <p>Generator, Discriminator’ı kandıran birkaç örneği bulup veri dağılımının geri kalanını tamamen görmezden gelebilir (<strong>mode collapse</strong>). Bu nedenle modern görüntü üretiminde (Stable Diffusion, Flux vb.) <strong>Diffusion (DDPM / Flow Matching)</strong> modelleri öne geçmiştir.</p>
+</div>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · Diffusion = adım adım gürültü ekle, sonra tersine çevir</span>
+  <ul>
+    <li><strong>İleri süreç (Forward process, sabit):</strong> Gerçek görüntüye $T$ adımda küçük Gauss gürültüleri ekleyip saf gürültüye $x_T \sim \mathcal{N}(0, I)$ dönüştürür.</li>
+    <li><strong>Ters süreç (Reverse process, öğrenilen):</strong> Bir U-Net veya Diffusion Transformer (DiT), gürültülü $x_t$ ve zaman adımı $t$’den eklenen gürültüyü $\epsilon_\theta(x_t, t)$ tahmin eder: $\mathcal{L} = \mathbb{E}[\|\epsilon - \epsilon_\theta(x_t, t)\|_2^2]$.</li>
+  </ul>
+</div>
+<div class="quiz" id="gen-q2">
+  <p class="quiz__q">Üç üretici model ailesini (VAE, GAN, Diffusion) karşılaştırırken hangisi doğrudur?</p>
+  <button class="quiz__opt" data-correct>Diffusion modelleri gürültü giderme kaybıyla kararlı eğitim ve yüksek çeşitlilik sunar; ancak örnekleme çok adımlı olduğu için tek geçişli GAN’a göre daha yavaştır<span class="why">GAN tek ileri geçişte üretir ama kararsızdır; Diffusion çok adımlı denoising yüzünden daha yüksek kalite/çeşitlilik ama daha yavaş çıkarım verir.</span></button>
+  <button class="quiz__opt">GAN’lar her örnek için tam olasılık yoğunluğunu $p(x)$ doğrudan hesaplar<span class="why">GAN’lar örtük (implicit) üretici modellerdir; açık bir olasılık yoğunluğu $p(x)$ vermezler.</span></button>
+  <button class="quiz__opt">VAE’ler her zaman GAN’lardan daha keskin görüntüler üretir<span class="why">Standart MSE/Gauss varsayımı yüzünden klasik VAE çıktıları genellikle daha bulanık olma eğilimindedir.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="transfer-ogrenmesi-ve-fine-tuning" data-min="4">
+<h2>Transfer Öğrenmesi, Fine-Tuning ve LoRA</h2>
+<p>Sıfırdan büyük bir derin ağ eğitmek milyonlarca örnek ve yüksek GPU maliyeti ister. <strong>Transfer Learning</strong>, büyük bir genel veri kümesinde (ImageNet veya web metinleri) ön-eğitilmiş (pre-trained) bir omurgayı yeni hedef göreve uyarlar:</p>
+<ul>
+  <li><strong>Feature Extraction (Linear Probing):</strong> Ön-eğitimli omurga dondurulur (frozen), yalnızca son sınıflandırma başlığı eğitilir. Veri çok azsa en güvenli başlangıçtır.</li>
+  <li><strong>Full Fine-Tuning:</strong> Tüm ağırlıklar düşük öğrenme oranıyla güncellenir; orta/büyük veri setlerinde daha yüksek doğruluk verir.</li>
+  <li><strong>PEFT / LoRA (Low-Rank Adaptation):</strong> Orijinal $W_0 \in \mathbb{R}^{d \times k}$ dondurulur; yalnızca çok küçük iki düşük ranklı ($r \ll \min(d, k)$) matris eğitilir:</li>
+</ul>
+$$W = W_0 + \Delta W = W_0 + B A, \qquad B \in \mathbb{R}^{d \times r},\ A \in \mathbb{R}^{r \times k}$$
+<div class="box box--example">
+  <span class="box__label">Örnek · LoRA ile %98+ parametre tasarrufu</span>
+  <p>$d = k = 4096$ boyutlu tek bir projeksiyon matrisi $16.7$ milyon parametre içerir. $r = 8$ seçilen bir LoRA adaptörü ise yalnızca $2 \times 4096 \times 8 = 65{,}536$ parametre ($\%0.39$) eğitir; eğitim bittikten sonra $W_{\text{merged}} = W_0 + BA$ olarak birleştirilip sıfır ek gecikmeyle (zero inference overhead) çalıştırılır.</p>
+</div>
+<div class="quiz" id="gen-q3">
+  <p class="quiz__q">LoRA eğitiminde başlangıçta $A$ rastgele Gauss ile başlatılırken $B$ matrisi neden tam $0$ ile başlatılır?</p>
+  <button class="quiz__opt" data-correct>Eğitimin ilk adımında $\Delta W = B A = 0$ olsun ve ön-eğitimli modelin mevcut çıktısı bozulmasın diye<span class="why">Böylece başlangıçta $W_0 + BA = W_0$ korunur; ilk geri yayılımda $A \neq 0$ olduğu için $B$ sıfırdan farklı gradyan alıp öğrenmeye başlar.</span></button>
+  <button class="quiz__opt">Çünkü hem $A$ hem $B$ sıfır olursa daha hızlı yakınsar<span class="why">İkisi birden sıfır olsaydı hem $\partial L/\partial A = 0$ hem $\partial L/\partial B = 0$ olur ve hiçbir güncelleme gerçekleşmezdi.</span></button>
+  <button class="quiz__opt">Rank $r$ değerini sıfıra indirmek için<span class="why">Rank $r$ yapısal boyuttur, sıfır başlatma yalnızca ilk adım çıktısını korur.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="egitim-hata-ayiklama-listesi" data-min="4">
+<h2>Derin Öğrenme Eğitim Hata Ayıklama Listesi</h2>
+<p>Bir derin öğrenme modeli beklenen doğruluğa ulaşmadığında rastgele hiperparametre denemek yerine sistematik bir teşhis sırası izlenir:</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · 5 adımlı teşhis protokolü</span>
+  <ol>
+    <li><strong>Başlangıç kaybını doğrula:</strong> $K$ sınıflı rastgele bir modelde ilk cross-entropy kaybı $\approx \ln K$ olmalıdır (ör. $K=10 \Rightarrow \approx 2.30$). Değilse veri ölçekleme veya başlatmada hata vardır.</li>
+    <li><strong>Tek mini-batch’e overfit et:</strong> Yalnızca 16–32 örnekle düzenlileştirmeyi kapatıp eğitim kaybının $0$’a inip inmediğine bak. İnmiyorsa mimari, kayıp fonksiyonu veya etiket eşleştirmesi bozuktur.</li>
+    <li><strong>Öğrenme oranını tara (LR sweep):</strong> $10^{-5}$’ten $10^{-1}$’e logaritmik aralıkta en kararlı düşüşü veren $\eta$’yı bul.</li>
+    <li><strong>Gradyan normlarını izle:</strong> Gradyan 0’a çöküyorsa (vanishing) veya <code>NaN</code> oluyorsa (exploding) aktivasyon, başlatma, normalizasyon ve gradient clipping’i kontrol et.</li>
+    <li><strong>Önce kapasite, sonra düzenlileştirme:</strong> Önce eğitim kaybını düşür (underfitting’i çöz), ardından Dropout / Weight Decay / Augmentation ile doğrulama boşluğunu kapat.</li>
+  </ol>
+</div>
+</section>
+
+</article>

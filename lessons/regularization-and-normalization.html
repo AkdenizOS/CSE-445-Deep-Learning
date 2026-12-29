@@ -1,0 +1,128 @@
+<style>
+.bn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+.bn-cell { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--paper); }
+.bn-cell.is-on { border-color: var(--blue-600); background: var(--blue-050); }
+.bn-cell__k { font-size: .82rem; color: var(--fg-subtle); font-weight: 600; }
+.bn-cell__v { font-family: "JetBrains Mono", monospace; font-size: .96rem; font-weight: 700; color: var(--fg-brand); margin-top: 3px; }
+</style>
+
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--vize">Vize</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Goodfellow et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Düzenlileştirme ve Normalizasyon Teknikleri</h1>
+  <p class="lead">Aşırı ezberlemeyi (overfitting) teşhis et, L1/L2 ve Inverted Dropout’u uygula, Batch Normalization ile Layer Normalization farkını hesapla.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="bias-variance-overfitting" data-min="4">
+<h2>Underfitting, Overfitting ve Erken Durdurma</h2>
+<p>Derin ağlar milyonlarca parametreye sahip olduğu için eğitim setini (hatta rastgele etiketleri bile) kolayca ezberleyebilir. Hedefimiz eğitim hatasını değil, görülmemiş verideki <strong>genelleme hatasını (generalization error)</strong> düşürmektir.</p>
+<ul>
+  <li><strong>Underfitting (High Bias):</strong> Hem eğitim hem doğrulama (validation) kaybı yüksek; model kapasitesi yetersiz veya eğitim yetersiz.</li>
+  <li><strong>Overfitting (High Variance):</strong> Eğitim kaybı düşmeye devam ederken doğrulama kaybı yükselmeye başlar.</li>
+  <li><strong>Early Stopping:</strong> Doğrulama kaybının en düşük olduğu ağırlık kopyasını (checkpoint) saklayıp, belirli bir sabır (patience) süresince iyileşme olmazsa eğitimi durdurmak.</li>
+</ul>
+<div class="box box--trap">
+  <span class="box__label">Tuzak · test setiyle hiperparametre seçme</span>
+  <p>Öğrenme oranı, dropout veya erken durdurma anını seçmek için yalnızca <strong>validation set</strong> kullanılır. Test seti tüm kararlar bittikten sonra yalnızca bir kez final performansını ölçmek içindir; aksi hâlde test setine veri sızıntısı (data leakage) olur.</p>
+</div>
+<div class="quiz" id="reg-q1">
+  <p class="quiz__q">Eğitim doğruluğu %99.5, doğrulama doğruluğu %71 olan bir derin ağ için ilk müdahale hangisi olmalıdır?</p>
+  <button class="quiz__opt" data-correct>Düzenlileştirmeyi artırmak (Dropout, Weight Decay, Data Augmentation) veya daha fazla veri toplamak<span class="why">Büyük train–val farkı açık bir overfitting (high variance) işaretidir; düzenlileştirme ve veri çeşitliliği genellemeyi iyileştirir.</span></button>
+  <button class="quiz__opt">Ağa daha fazla katman ekleyip weight decay’i sıfırlamak<span class="why">Kapasiteyi artırıp düzenlileştirmeyi kaldırmak overfitting’i daha da büyütür.</span></button>
+  <button class="quiz__opt">Eğitim seti boyutunu yarıya indirmek<span class="why">Daha az eğitim verisi ezberlemeyi artırır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="l1-l2-ve-dropout" data-min="5">
+<h2>L1/L2 Weight Decay ve Inverted Dropout</h2>
+<p><strong>L2 Düzenlileştirme (Weight Decay):</strong> Kayba $\frac{\lambda}{2}\|W\|_2^2$ ekler. Gradyan adımında ağırlıklar her adımda $(1 - \eta\lambda)W$ oranında küçülerek büyük ağırlıkların baskın olmasını önler. <strong>L1 Düzenlileştirme:</strong> $\lambda \|W\|_1$ ekler ve bazı ağırlıkları tam $0$’a iterek seyreklik (sparsity) üretir.</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · Inverted Dropout (p = düşürme olasılığı)</span>
+  <p>Eğitim sırasında her nöron bağımsız olarak $p$ olasılıkla sıfırlanır ($m_i \sim \text{Bernoulli}(1-p)$) ve beklenen aktivasyon değerini korumak için hayatta kalanlar $1/(1-p)$ ile ölçeklenir:</p>
+  $$\tilde{h} = \frac{m \odot h}{1 - p} \quad (\text{train}), \qquad \tilde{h} = h \quad (\text{eval / test})$$
+</div>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · ortak adaptasyonu (co-adaptation) kırmak</span>
+  <p>Dropout, tek bir nöronun başka bir nöronun varlığına aşırı güvenmesini engeller; her mini-batch’te üstel sayıda farklı alt-ağ (sub-network) eğitip testte bunların bir tür topluluk (ensemble) ortalamasını alır.</p>
+</div>
+<div class="quiz" id="reg-q2">
+  <p class="quiz__q">Inverted Dropout oranının $p = 0.2$ olduğu bir katmanda eğitim sırasında aktif kalan bir nöronun çıktısı $h = 2.0$ ise ileri geçirilen ölçeklenmiş değer $\tilde{h}$ kaçtır?</p>
+  <button class="quiz__opt" data-correct>$2.5$<span class="why">$1 - p = 0.8$ olduğundan $\tilde{h} = 2.0 / 0.8 = 2.5$. Böylece $\mathbb{E}[\tilde{h}] = 0.8 \times 2.5 + 0.2 \times 0 = 2.0$ korunur.</span></button>
+  <button class="quiz__opt">$1.6$<span class="why">Bu değer $h \cdot (1 - p)$ çarpımıdır; eğitimde değil, klasik (inverted olmayan) dropout’un test aşamasında kullanılırdı.</span></button>
+  <button class="quiz__opt">$10.0$<span class="why">$p = 0.2$ ile değil $1 - p = 0.8$ ile bölünür.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="batch-vs-layer-norm" data-min="5">
+<h2>Batch Normalization ve Layer Normalization</h2>
+<p>Derin ağlarda alt katman ağırlıkları değiştikçe üst katmanlara giren aktivasyon dağılımları kayar. <strong>Batch Normalization (BN)</strong>, her özellik (veya kanal) için mini-batch boyunca ortalamayı $0$, varyansı $1$ yapar; ardından öğrenilebilir ölçek ($\gamma$) ve kaydırma ($\beta$) uygular:</p>
+$$\mu_B = \frac{1}{m}\sum_{i=1}^m x_i, \quad \sigma_B^2 = \frac{1}{m}\sum_{i=1}^m (x_i - \mu_B)^2, \quad \hat{x}_i = \frac{x_i - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}, \quad y_i = \gamma \hat{x}_i + \beta$$
+<p>Aşağıdaki canlı hesaplayıcıda $x = [2.0,\ 4.0,\ 6.0]$ mini-batch değerleri ($\gamma = 1.5,\ \beta = 0.5,\ \epsilon = 0$) için Batch Normalization adımlarını izle:</p>
+<div id="bn-lab"></div>
+<div class="box box--example">
+  <span class="box__label">Örnek · BatchNorm vs. LayerNorm (Hangi eksen?)</span>
+  <ul>
+    <li><strong>BatchNorm (CNN’lerde yaygın):</strong> $N$ örnek boyunca (batch ekseni) her kanalı ayrı normalize eder. Test zamanında tek örnek için batch ortalaması alınamayacağından eğitimde biriktirilen <em>running mean</em> ve <em>running variance</em> kullanılır.</li>
+    <li><strong>LayerNorm (Transformer/RNN’lerde standart):</strong> Her tek örneğin (veya token’ın) kendi $D$ özelliği boyunca normalize eder; batch boyutuna hiç bağlı değildir ve eğitim/test davranışı özdeştir.</li>
+  </ul>
+</div>
+<div class="quiz" id="reg-q3">
+  <p class="quiz__q">Batch Normalization katmanında neden $\hat{x}_i$ değerini olduğu gibi bırakmayıp öğrenilebilir $\gamma$ ve $\beta$ parametreleriyle $y_i = \gamma \hat{x}_i + \beta$ yazılır?</p>
+  <button class="quiz__opt" data-correct>Gerekirse katmanın orijinal dağılımı (özdeşlik dönüşümünü) geri kazanabilmesi ve temsil gücünün kısıtlanmaması için<span class="why">$\gamma = \sqrt{\sigma_B^2 + \epsilon}$ ve $\beta = \mu_B$ öğrenilirse BN orijinal aktivasyonu birebir geri üretebilir.</span></button>
+  <button class="quiz__opt">Sıfıra bölmeyi önlemek için<span class="why">Sıfıra bölmeyi $\epsilon$ önler, $\gamma$ ve $\beta$ değil.</span></button>
+  <button class="quiz__opt">Test aşamasında running mean tutmamak için<span class="why">BatchNorm test aşamasında yine running istatistiklerine ihtiyaç duyar.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="veri-artirma-ve-genelleme" data-min="4">
+<h2>Veri Artırma (Data Augmentation) ve Eval Modu</h2>
+<p>En güçlü düzenlileştirme, modele daha fazla ve çeşitli veri göstermektir. Görüntülerde rastgele kırpma (random crop), yatay çevirme (horizontal flip), renk titreşimi (color jitter) ve <strong>Mixup</strong> ($\tilde{x} = \lambda x_i + (1-\lambda) x_j$) sık kullanılır. <strong>Label Smoothing</strong> ise sert $[0, 1]$ hedefleri $[0.05, 0.95]$ gibi yumuşatarak aşırı güvenli (overconfident) logit’leri frenler.</p>
+<div class="box box--trap">
+  <span class="box__label">Tuzak · model.eval() unutulursa ne olur?</span>
+  <p>PyTorch’ta doğrulama/test döngüsünden önce <code>model.eval()</code> çağrılmazsa Dropout hâlâ nöron kapatmaya devam eder ve BatchNorm running istatistikleri yerine o anki küçük test batch’inin ortalamasını kullanır; doğruluk rastgele düşer.</p>
+</div>
+</section>
+
+</article>
+
+<script>
+(function () {
+  if (!window.Lab) return;
+  const host = document.getElementById("bn-lab");
+  if (!host) return;
+  const xs = [2.0, 4.0, 6.0], gamma = 1.5, beta = 0.5;
+  const mu = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const variance = xs.reduce((a, b) => a + (b - mu) * (b - mu), 0) / xs.length;
+  const std = Math.sqrt(variance);
+  const xhat = xs.map((v) => (v - mu) / std);
+  const y = xhat.map((v) => gamma * v + beta);
+  const f = (v) => v.toFixed(3);
+
+  const frames = [
+    { step: 0, caption: "<strong>Adım 1 · Mini-batch aktivasyonları:</strong> Tek bir özellik kanalı için 3 örneğin değerleri $x = [2.0,\\ 4.0,\\ 6.0]$." },
+    { step: 1, caption: `<strong>Adım 2 · Batch ortalaması ve varyansı:</strong> $\\mu_B = (2+4+6)/3 = ${f(mu)}$, $\\sigma_B^2 = \\frac{(-2)^2 + 0^2 + 2^2}{3} = ${f(variance)}$ ($\\sigma_B = ${f(std)}$).` },
+    { step: 2, caption: `<strong>Adım 3 · Standardizasyon:</strong> $\\hat{x} = (x - \\mu_B)/\\sigma_B = [${xhat.map(f).join(",\\ ")}]$. Ortalama $0$, varyans $1$ oldu.` },
+    { step: 3, caption: `<strong>Adım 4 · Ölçek ve kaydırma ($\\gamma=1.5,\\ \\beta=0.5$):</strong> $y = \\gamma \\hat{x} + \\beta = [${y.map(f).join(",\\ ")}]$.` }
+  ];
+
+  Lab.stepper(host, {
+    title: "Batch Normalization · 3 Örnekli Mini-Batch",
+    frames,
+    interval: 1500,
+    render(fr, idx, stage) {
+      const on = (s) => (fr.step === s ? " is-on" : "");
+      const show = (s, val) => (fr.step >= s ? val : "—");
+      stage.innerHTML = `<div class="bn-grid">
+        <div class="bn-cell${on(0)}"><div class="bn-cell__k">Girdi x</div><div class="bn-cell__v">[${xs.map((v) => v.toFixed(1)).join(", ")}]</div></div>
+        <div class="bn-cell${on(1)}"><div class="bn-cell__k">μ_B ve σ_B²</div><div class="bn-cell__v">${show(1, "μ=" + f(mu) + ", σ²=" + f(variance))}</div></div>
+        <div class="bn-cell${on(2)}"><div class="bn-cell__k">Normalize x̂</div><div class="bn-cell__v">${show(2, "[" + xhat.map(f).join(", ") + "]")}</div></div>
+        <div class="bn-cell${on(3)}"><div class="bn-cell__k">Çıkış y = γx̂ + β</div><div class="bn-cell__v">${show(3, "[" + y.map(f).join(", ") + "]")}</div></div>
+      </div>`;
+    }
+  });
+})();
+</script>

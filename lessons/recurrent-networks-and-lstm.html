@@ -1,0 +1,142 @@
+<style>
+.lstm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin: 10px 0; }
+.lstm-box { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--paper); }
+.lstm-box.is-cell { border-color: var(--blue-600); background: var(--blue-050); }
+.lstm-box__k { font-size: .8rem; color: var(--fg-subtle); font-weight: 600; }
+.lstm-box__v { font-family: "JetBrains Mono", monospace; font-size: 1rem; font-weight: 700; color: var(--fg-brand); margin-top: 2px; }
+</style>
+
+<header class="lesson-head">
+  <div class="lesson-head__meta">
+    <span class="chip chip--final">Final</span>
+    <span class="src">Kaynak: Temel Derin Öğrenme çekirdek müfredatı (Goodfellow et al. · <a href="https://github.com/AkdenizOS/CSE-445-Deep-Learning/blob/main/course-info.md" target="_blank" rel="noopener noreferrer">ders bilgisi ↗</a>)</span>
+  </div>
+  <h1>Yinelemeli Sinir Ağları: RNN, LSTM ve GRU</h1>
+  <p class="lead">Sıralı veriyi gizli durumla modelle, BPTT’nin neden uzun bağımlılıkta zorlandığını gör ve LSTM kapılarını adım adım çalıştır.</p>
+</header>
+
+<article class="lesson">
+
+<section class="lsec" id="dizi-modelleme-ve-rnn" data-min="4">
+<h2>Dizi Modelleme ve Standart (Vanilla) RNN</h2>
+<p>Metin, ses ve zaman serileri değişken uzunlukludur ve sıra önemlidir. <strong>Recurrent Neural Network (RNN)</strong>, her $t$ zaman adımında yeni girdi $x_t$ ile önceki gizli durumu (hidden state) $h_{t-1}$ birleştirir ve <strong>tüm zaman adımlarında aynı ağırlık matrislerini ($W_{hh}, W_{xh}, W_{hy}$) paylaşır</strong>:</p>
+$$h_t = \tanh\!\left(W_{hh} h_{t-1} + W_{xh} x_t + b_h\right), \qquad \hat{y}_t = W_{hy} h_t + b_y$$
+<ul>
+  <li><strong>Many-to-One:</strong> Duygu analizi (tüm cümleyi oku → son $h_T$ ile sınıflandır).</li>
+  <li><strong>One-to-Many:</strong> Görüntü altyazılama (tek görsel özniteliğinden kelime dizisi üret).</li>
+  <li><strong>Many-to-Many:</strong> Sözcük türü etiketleme (senkron) veya makine çevirisi (Encoder–Decoder).</li>
+</ul>
+<div class="quiz" id="rnn-q1">
+  <p class="quiz__q">Girdi boyutu $d_x = 10$ ve gizli durum boyutu $d_h = 20$ olan tek katmanlı bir vanilla RNN hücresinde ($h_t = \tanh(W_{hh} h_{t-1} + W_{xh} x_t + b_h)$) yalnızca gizli durum güncellemesine ait eğitilebilir parametre sayısı kaçtır?</p>
+  <button class="quiz__opt" data-correct>$620$<span class="why">$W_{hh}$ ($20\times 20 = 400$) + $W_{xh}$ ($20\times 10 = 200$) + $b_h$ ($20$) = $620$. Zaman uzunluğu $T$ parametre sayısını artırmaz (ağırlık paylaşımı).</span></button>
+  <button class="quiz__opt">$620 \cdot T$<span class="why">Ağırlıklar tüm $T$ zaman adımları boyunca paylaşılır; $T$ ile çarpılmaz.</span></button>
+  <button class="quiz__opt">$420$<span class="why">$W_{xh}$ ($20 \times 10 = 200$) matrisi hesaba katılmamıştır.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="bptt-ve-uzun-bagimlilik" data-min="4">
+<h2>BPTT ve Uzun Bağımlılık Sorunu</h2>
+<p>RNN’i zaman boyunca açtığımızda (unrolling) $T$ katmanlı çok derin bir ağ elde ederiz. Buna <strong>Backpropagation Through Time (BPTT)</strong> denir. $T$. adımdaki kaybın 1. adımdaki duruma göre türevi şu çarpımı içerir:</p>
+$$\frac{\partial h_T}{\partial h_1} = \prod_{k=2}^{T} \frac{\partial h_k}{\partial h_{k-1}} = \prod_{k=2}^{T} \text{diag}\!\left(1 - h_k^2\right) W_{hh}$$
+<div class="box box--trap">
+  <span class="box__label">Tuzak · aynı matrisin $T-1$ kez çarpılması</span>
+  <p>$W_{hh}$’nin en büyük tekil değeri $\sigma_{\max} &lt; 1$ (ve $1 - h_k^2 \le 1$) ise gradyan üstel olarak $0$’a söner (<strong>vanishing gradient</strong>) ve ağ cümlenin başındaki özneyi unutur. $\sigma_{\max} &gt; 1$ ise gradyan patlar (<strong>exploding gradient</strong>). Patlayan gradyan <em>gradient clipping</em> ile durdurulabilir ama kaybolan gradyan için mimariyi değiştirmek gerekir.</p>
+</div>
+<div class="quiz" id="rnn-q2">
+  <p class="quiz__q">RNN eğitiminde patlayan gradyan (exploding gradient) sorununu doğrudan kontrol altına almak için standart pratik teknik hangisidir?</p>
+  <button class="quiz__opt" data-correct>Gradient Clipping (gradyan normunu bir eşik $\tau$ ile sınırlamak)<span class="why">Gradyan normu $\|g\|_2 &gt; \tau$ olduğunda yönü koruyup büyüklüğü $\tau$’ya çekmek ağırlıkların uçmasını engeller.</span></button>
+  <button class="quiz__opt">Öğrenme oranını 10 kat artırmak<span class="why">Daha büyük öğrenme oranı patlamayı hızlandırır.</span></button>
+  <button class="quiz__opt">Tüm aktivasyonları lineer yapmak<span class="why">Lineer aktivasyon da $\sigma_{\max} &gt; 1$ iken üstel patlamayı engellemez.</span></button>
+</div>
+</section>
+
+<section class="lsec" id="lstm-ve-gru-kapilari" data-min="6">
+<h2>LSTM ve GRU: Toplamsal Bellek Otoyolu</h2>
+<p><strong>Long Short-Term Memory (LSTM)</strong>, gizli durum $h_t$’nin yanına ayrı bir uzun dönemli <strong>hücre durumu (cell state) $C_t$</strong> ekler ve bilgi akışını sigmoid kapılarla ($[0, 1]$ aralığında) denetler:</p>
+<div class="box box--rule">
+  <span class="box__label">Kural · LSTM kapı denklemleri</span>
+  $$f_t = \sigma(W_f [h_{t-1}, x_t] + b_f) \quad (\text{Forget}), \qquad i_t = \sigma(W_i [h_{t-1}, x_t] + b_i) \quad (\text{Input})$$
+  $$\tilde{C}_t = \tanh(W_c [h_{t-1}, x_t] + b_c), \qquad C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t$$
+  $$o_t = \sigma(W_o [h_{t-1}, x_t] + b_o) \quad (\text{Output}), \qquad h_t = o_t \odot \tanh(C_t)$$
+</div>
+<p>Aşağıdaki canlı LSTM simülatöründe skaler bir hücrenin ($C_0 = 0,\ h_0 = 0$) 3 zaman adımı boyunca yeni bilgi yazmasını ($t=1$), bilgiyi korumasını ($t=2$) ve ardından unutmasını ($t=3$) izle:</p>
+<div id="lstm-lab"></div>
+<div class="box box--intuition">
+  <span class="box__label">Sezgi · GRU nasıl sadeleştirir?</span>
+  <p><strong>Gated Recurrent Unit (GRU)</strong>, ayrı $C_t$ durumunu kaldırıp yalnızca $h_t$ tutar; forget ve input kapılarını tek bir <em>update gate</em> $z_t$ ile birleştirir ($h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t$) ve bir <em>reset gate</em> $r_t$ kullanır. LSTM’den %25 daha az parametre içerir.</p>
+</div>
+</section>
+
+<section class="lsec" id="encoder-decoder-ve-dikkat-ihtiyaci" data-min="4">
+<h2>Encoder–Decoder Darboğazı ve Dikkat’e Köprü</h2>
+<p>Klasik Seq2Seq çeviri modellerinde Encoder RNN tüm kaynak cümleyi tek bir sabit boyutlu bağlam vektörüne ($c = h_T$) sıkıştırır; Decoder RNN hedef cümleyi yalnızca bu tek vektörden üretmeye çalışır.</p>
+<div class="box box--example">
+  <span class="box__label">Örnek · iki sınırlama Transformer’a yol açtı</span>
+  <ol>
+    <li><strong>Bilgi darboğazı (Information bottleneck):</strong> 5 kelimelik cümle de 100 kelimelik paragraf da aynı boyuttaki tek bir $h_T$ vektörüne sığmak zorundadır.</li>
+    <li><strong>Sıralı bağımlılık:</strong> $h_t$’yi hesaplamak için $h_{t-1}$ beklenmek zorundadır; bu yüzden eğitimde zaman ekseninde GPU paralelleştirmesi yapılamaz.</li>
+  </ol>
+  <p>Eğitim sırasında Decoder’a bir önceki kendi tahmini yerine gerçek hedef kelimeyi vermeye <strong>Teacher Forcing</strong> denir. Bir sonraki derste <strong>Self-Attention ve Transformer</strong>’ın hem darboğazı hem de sıralılık engelini nasıl kaldırdığını göreceğiz.</p>
+</div>
+<div class="quiz" id="rnn-q3">
+  <p class="quiz__q">Bir LSTM hücresinde $t$ adımında forget gate $f_t \approx 1$ ve input gate $i_t \approx 0$ olursa hücre durumu $C_t$ nasıl davranır?</p>
+  <button class="quiz__opt" data-correct>$C_t \approx C_{t-1}$ olur; geçmiş bellek neredeyse bozulmadan korunur ve gradyan doğrudan geriye akar<span class="why">$C_t = f_t C_{t-1} + i_t \tilde{C}_t \approx 1 \cdot C_{t-1} + 0 = C_{t-1}$.</span></button>
+  <button class="quiz__opt">$C_t$ tamamen sıfırlanır<span class="why">Sıfırlanma $f_t \approx 0$ ve $i_t \approx 0$ olduğunda gerçekleşir.</span></button>
+  <button class="quiz__opt">$C_t$ yalnızca yeni aday $\tilde{C}_t$ ile değiştirilir<span class="why">Bu durum $f_t \approx 0$ ve $i_t \approx 1$ olduğunda gerçekleşir.</span></button>
+</div>
+</section>
+
+</article>
+
+<script>
+(function () {
+  if (!window.Lab) return;
+  const host = document.getElementById("lstm-lab");
+  if (!host) return;
+  const sig = (v) => 1 / (1 + Math.exp(-v));
+  const f = (v) => v.toFixed(3);
+
+  // Three illustrative steps: write (t=1), retain (t=2), forget & overwrite (t=3)
+  const inputs = [
+    { t: 1, x: 1.5, tag: "Önemli token geldi (yaz)", zf: 0.0, zi: 2.5, zc: 1.8, zo: 2.0 },
+    { t: 2, x: 0.1, tag: "Nötr token (belleği koru)", zf: 3.0, zi: -2.5, zc: -0.5, zo: 1.5 },
+    { t: 3, x: -1.5, tag: "Yeni konu başladı (unut ve yenile)", zf: -3.0, zi: 2.5, zc: -1.6, zo: 2.0 }
+  ];
+
+  let C = 0.0, h = 0.0;
+  const frames = [{
+    t: 0, x: 0, ft: 0, it: 0, ct: 0, ot: 0, C, h,
+    caption: "<strong>Başlangıç ($t=0$):</strong> Hücre durumu $C_0 = 0.000$ ve gizli durum $h_0 = 0.000$."
+  }];
+
+  inputs.forEach((step) => {
+    const ft = sig(step.zf + 0.1 * h);
+    const it = sig(step.zi + 0.1 * h);
+    const ct = Math.tanh(step.zc);
+    const ot = sig(step.zo);
+    const Cprev = C;
+    C = ft * Cprev + it * ct;
+    h = ot * Math.tanh(C);
+    frames.push({
+      t: step.t, x: step.x, ft, it, ct, ot, C, h,
+      caption: `<strong>Adım t=${step.t} · ${step.tag}:</strong> $f_t=${f(ft)}$, $i_t=${f(it)}$, $\\tilde{C}_t=${f(ct)}$ → $C_t = (${f(ft)})(${f(Cprev)}) + (${f(it)})(${f(ct)}) = ${f(C)}$, $h_t = ${f(h)}$.`
+    });
+  });
+
+  Lab.stepper(host, {
+    title: "LSTM Hücresi · Yaz → Koru → Unut (3 Zaman Adımı)",
+    frames,
+    interval: 1700,
+    render(fr, idx, stage) {
+      stage.innerHTML = `<div class="lstm-grid">
+        <div class="lstm-box"><div class="lstm-box__k">Zaman / Girdi x_t</div><div class="lstm-box__v">t = ${fr.t} · x = ${fr.x.toFixed(1)}</div></div>
+        <div class="lstm-box"><div class="lstm-box__k">Forget kapısı f_t</div><div class="lstm-box__v">${idx === 0 ? "—" : f(fr.ft)}</div></div>
+        <div class="lstm-box"><div class="lstm-box__k">Input kapısı i_t</div><div class="lstm-box__v">${idx === 0 ? "—" : f(fr.it)}</div></div>
+        <div class="lstm-box"><div class="lstm-box__k">Aday C̃_t</div><div class="lstm-box__v">${idx === 0 ? "—" : f(fr.ct)}</div></div>
+        <div class="lstm-box is-cell"><div class="lstm-box__k">Hücre Durumu C_t</div><div class="lstm-box__v">${f(fr.C)}</div></div>
+        <div class="lstm-box is-cell"><div class="lstm-box__k">Gizli Durum h_t</div><div class="lstm-box__v">${f(fr.h)}</div></div>
+      </div>`;
+    }
+  });
+})();
+</script>
